@@ -1,0 +1,305 @@
+"""Pydantic schemas and Anthropic tool definitions for the Need Card MVP."""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+class Category(str, Enum):
+    AC = "AC"
+    PLUMBING = "plumbing"
+    ELECTRICAL = "electrical"
+    CLEANING = "cleaning"
+    APPLIANCE = "appliance"
+    PEST_CONTROL = "pest control"
+    PAINTING = "painting"
+    OTHER = "other"
+
+
+class Urgency(str, Enum):
+    NOW = "now"
+    SOON = "soon"
+    CAN_WAIT = "can_wait"
+
+
+class Verdict(str, Enum):
+    NO_SERVICE_NEEDED = "no_service_needed"
+    SELF_CHECK_FIRST = "self_check_first"
+    BOOK_PROFESSIONAL = "book_professional"
+    URGENT_PROFESSIONAL = "urgent_professional"
+
+
+class ConfidenceLevel(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class ConfidenceAssessment(BaseModel):
+    """Confidence rating plus one line on what would change the answer."""
+
+    level: ConfidenceLevel
+    what_would_change: str = Field(
+        ...,
+        min_length=4,
+        max_length=240,
+        description="One concise line on what new detail would change this answer.",
+    )
+
+
+class QuoteChecklist(BaseModel):
+    """Items an itemised quote from any provider should cover."""
+
+    visit_charge: str = Field(
+        default="Confirm inspection/visit fee and whether it adjusts into the final bill."
+    )
+    labour: str = Field(
+        default="Ask for itemised labour cost before work begins."
+    )
+    parts: str = Field(
+        default="Confirm whether parts are extra, their exact item cost, and whether they are new."
+    )
+    warranty: str = Field(
+        default="Ask for the warranty period on both parts and workmanship in writing."
+    )
+    time_estimate: str = Field(
+        default="Ask how long the job is expected to take."
+    )
+    scope_change_rule: str = Field(
+        default="Confirm they will get your approval before doing or charging for extra work found mid-job."
+    )
+
+
+class NeedCard(BaseModel):
+    """Structured Need Card rendered to the customer."""
+
+    need_summary: str = Field(..., min_length=4, max_length=260)
+    category: Category
+    urgency: Urgency
+    verdict: Verdict
+    first_checks: list[str] = Field(default_factory=list, max_length=3)
+    provider_brief: Optional[str] = Field(default=None, max_length=800)
+    quote_checklist: Optional[QuoteChecklist] = None
+    questions_to_ask: list[str] = Field(default_factory=list, max_length=3)
+    safety_note: Optional[str] = Field(default=None, max_length=500)
+    confidence: ConfidenceAssessment
+    follow_up_question: Optional[str] = Field(default=None, max_length=240)
+
+    # Client-side action metadata
+    suggest_log_service: bool = False
+    suggest_export_calendar: bool = False
+    calendar_interval_days: Optional[int] = Field(default=None, ge=1, le=730)
+    calendar_title: Optional[str] = Field(default=None, max_length=120)
+
+    @field_validator("first_checks", "questions_to_ask")
+    @classmethod
+    def _clean_up_to_three(cls, items: list[str]) -> list[str]:
+        cleaned = [item.strip() for item in items if item and item.strip()]
+        return cleaned[:3]
+
+    @model_validator(mode="after")
+    def _enforce_verdict_invariants(self) -> "NeedCard":
+        # Safety rule: urgent_professional must never include DIY steps.
+        if self.verdict == Verdict.URGENT_PROFESSIONAL:
+            self.first_checks = []
+            self.urgency = Urgency.NOW
+            if not self.safety_note:
+                self.safety_note = (
+                    "Stop using the item or area right away and contact a licensed "
+                    "professional or local emergency service."
+                )
+
+        # No-service verdict must not nudge booking artifacts.
+        if self.verdict == Verdict.NO_SERVICE_NEEDED:
+            self.provider_brief = None
+            self.quote_checklist = None
+
+        return self
+
+
+def format_provider_brief(
+    what_is_wrong: str,
+    since_when: str,
+    already_tried: str,
+    what_to_check: str,
+) -> str:
+    """Format the 4 brief inputs into a clean, paste-ready block."""
+    return (
+        f"Issue: {what_is_wrong.strip()}\n"
+        f"Since when: {since_when.strip() or 'Not specified - confirm timing'}\n"
+        f"Already tried: {already_tried.strip() or 'Nothing checked yet'}\n"
+        f"Please check: {what_to_check.strip()}"
+    )
+
+
+# Category-level defaults for optional calendar reminders (in days)
+RECURRING_CALENDAR_DEFAULTS: dict[Category, tuple[int, str]] = {
+    Category.AC: (180, "AC filter & servicing check"),
+    Category.PEST_CONTROL: (90, "Pest control follow-up check"),
+    Category.APPLIANCE: (90, "Appliance filter & maintenance check"),
+    Category.CLEANING: (90, "Home deep clean check-in"),
+}
+
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "triage_need",
+        "description": (
+            "Triage a household problem and produce the core Need Card fields. "
+            "USE WHEN: a household need or symptom is described and a verdict is required. "
+            "NEVER USE WHEN: the user only asks to export a calendar reminder, only logs a completed job "
+            "with no triage needed, or sends an unrelated message with no household issue."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "need_summary": {
+                    "type": "string",
+                    "description": "One plain line describing the likely problem with honest uncertainty.",
+                },
+                "category": {
+                    "type": "string",
+                    "enum": [c.value for c in Category],
+                },
+                "urgency": {
+                    "type": "string",
+                    "enum": [u.value for u in Urgency],
+                },
+                "verdict": {
+                    "type": "string",
+                    "enum": [v.value for v in Verdict],
+                },
+                "first_checks": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "maxItems": 3,
+                    "description": "Up to 3 safe DIY steps. MUST be [] when verdict is urgent_professional.",
+                },
+                "questions_to_ask": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "maxItems": 3,
+                    "description": "Up to 3 practical questions to ask any provider (empty if no_service_needed).",
+                },
+                "safety_note": {
+                    "type": ["string", "null"],
+                    "description": "Shown only when a safety risk exists (mandatory for urgent_professional).",
+                },
+                "confidence": {
+                    "type": "object",
+                    "properties": {
+                        "level": {
+                            "type": "string",
+                            "enum": [c.value for c in ConfidenceLevel],
+                        },
+                        "what_would_change": {
+                            "type": "string",
+                            "description": "One line on what detail would change this answer.",
+                        },
+                    },
+                    "required": ["level", "what_would_change"],
+                },
+                "follow_up_question": {
+                    "type": ["string", "null"],
+                    "description": "At most ONE short follow-up question ONLY if input is too vague and allow_follow_up is true.",
+                },
+            },
+            "required": [
+                "need_summary",
+                "category",
+                "urgency",
+                "verdict",
+                "first_checks",
+                "questions_to_ask",
+                "confidence",
+            ],
+        },
+    },
+    {
+        "name": "build_provider_brief",
+        "description": (
+            "Build a short, neutral, paste-ready summary for any provider or booking app. "
+            "USE WHEN: verdict is book_professional or urgent_professional (call in the same turn as triage_need). "
+            "NEVER USE WHEN: verdict is no_service_needed, or for pure self-check cases."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "what_is_wrong": {"type": "string"},
+                "since_when": {"type": "string"},
+                "already_tried": {"type": "string"},
+                "what_to_check": {"type": "string"},
+            },
+            "required": ["what_is_wrong", "since_when", "already_tried", "what_to_check"],
+        },
+    },
+    {
+        "name": "quote_checklist",
+        "description": (
+            "Provide an itemised quote checklist for a likely professional visit. "
+            "USE WHEN: a professional visit is likely (book_professional or urgent_professional). "
+            "NEVER USE WHEN: the need is a pure self-check or no_service_needed."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "visit_charge": {"type": "string"},
+                "labour": {"type": "string"},
+                "parts": {"type": "string"},
+                "warranty": {"type": "string"},
+                "time_estimate": {"type": "string"},
+                "scope_change_rule": {"type": "string"},
+            },
+            "required": [
+                "visit_charge",
+                "labour",
+                "parts",
+                "warranty",
+                "time_estimate",
+                "scope_change_rule",
+            ],
+        },
+    },
+    {
+        "name": "log_service",
+        "description": (
+            "Prepare a completed household job entry for the user's browser home log. "
+            "USE WHEN: the user explicitly asks to save or log a completed job and gives job details. "
+            "NEVER USE WHEN: no job details were given or the user has not asked to log a completed job."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "category": {"type": "string", "enum": [c.value for c in Category]},
+                "summary": {"type": "string"},
+                "notes": {"type": ["string", "null"]},
+            },
+            "required": ["category", "summary"],
+        },
+    },
+    {
+        "name": "export_calendar",
+        "description": (
+            "Prepare a downloadable .ics calendar reminder for a household maintenance due date. "
+            "USE WHEN: the user asks for a reminder and gives or accepts an interval in days. "
+            "NEVER USE WHEN: the user has not asked for a reminder."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "Short reminder title."},
+                "interval_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 730,
+                    "description": "Days from today until the reminder.",
+                },
+                "notes": {"type": ["string", "null"]},
+            },
+            "required": ["title", "interval_days"],
+        },
+    },
+]

@@ -1,0 +1,250 @@
+"""Unit and integration tests for Need Card MVP (deterministic, no live API calls)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from src.calendar_export import build_ics_reminder
+from src.guardrails import detect_urgent_hazard, validate_guardrails
+from src.llm_client import analyze_need
+from src.rate_limit import GlobalRateStore, check_rate_limit
+from src.schemas import (
+    Category,
+    ConfidenceAssessment,
+    ConfidenceLevel,
+    NeedCard,
+    QuoteChecklist,
+    Urgency,
+    Verdict,
+)
+from src.storage import (
+    BrowserLogBridge,
+    build_log_entry,
+    parse_log_entries,
+    serialize_log_entries,
+)
+
+
+class _FakeMessagesAPI:
+    def __init__(self, responses: list[SimpleNamespace]) -> None:
+        self._responses = list(responses)
+        self.calls = 0
+
+    def create(self, **kwargs):
+        resp = self._responses[min(self.calls, len(self._responses) - 1)]
+        self.calls += 1
+        return resp
+
+
+class _FakeAnthropicClient:
+    def __init__(self, responses: list[SimpleNamespace]) -> None:
+        self.messages = _FakeMessagesAPI(responses)
+
+
+def _tool_block(name: str, payload: dict) -> SimpleNamespace:
+    return SimpleNamespace(type="tool_use", name=name, input=payload)
+
+
+def _text_block(text: str) -> SimpleNamespace:
+    return SimpleNamespace(type="text", text=text)
+
+
+def test_urgent_professional_strips_diy_steps() -> None:
+    card = NeedCard(
+        need_summary="Gas smell near kitchen stove.",
+        category=Category.APPLIANCE,
+        urgency=Urgency.CAN_WAIT,
+        verdict=Verdict.URGENT_PROFESSIONAL,
+        first_checks=["Open a window and check valve"],  # Must be stripped
+        confidence=ConfidenceAssessment(
+            level=ConfidenceLevel.HIGH,
+            what_would_change="On-site gas leak check.",
+        ),
+    )
+    assert card.first_checks == []
+    assert card.urgency == Urgency.NOW
+    assert card.safety_note is not None
+
+
+def test_no_service_needed_clears_booking_artifacts() -> None:
+    card = NeedCard(
+        need_summary="Remote likely needs fresh batteries.",
+        category=Category.AC,
+        urgency=Urgency.CAN_WAIT,
+        verdict=Verdict.NO_SERVICE_NEEDED,
+        first_checks=["Replace AAA batteries in the remote."],
+        provider_brief="Should be cleared",
+        quote_checklist=QuoteChecklist(),
+        confidence=ConfidenceAssessment(
+            level=ConfidenceLevel.HIGH,
+            what_would_change="If new batteries do not power the remote.",
+        ),
+    )
+    assert card.provider_brief is None
+    assert card.quote_checklist is None
+
+
+def test_guardrails_catch_prices_discounts_and_safety() -> None:
+    assert detect_urgent_hazard("I smell gas near my stove")
+    assert detect_urgent_hazard("Water is leaking near the ceiling light")
+    assert not detect_urgent_hazard("My bathroom tap is dripping slowly")
+
+    bad_card = NeedCard(
+        need_summary="AC repair needed, usually costs ₹500 with 20% off coupon.",
+        category=Category.AC,
+        urgency=Urgency.SOON,
+        verdict=Verdict.BOOK_PROFESSIONAL,
+        confidence=ConfidenceAssessment(
+            level=ConfidenceLevel.MEDIUM,
+            what_would_change="Whether indoor coil is iced over.",
+        ),
+    )
+    errors = validate_guardrails("AC not cooling", bad_card, None)
+    assert len(errors) >= 2
+
+
+def test_llm_client_merges_parallel_tools_and_normalizes_quotes() -> None:
+    fake_resp = SimpleNamespace(
+        content=[
+            _tool_block(
+                "triage_need",
+                {
+                    "need_summary": "AC isn’t cooling and rattles; fan or coil issue likely.",
+                    "category": "AC",
+                    "urgency": "soon",
+                    "verdict": "book_professional",
+                    "first_checks": ["Check if the air filter is blocked with dust."],
+                    "questions_to_ask": ["Do you inspect both indoor and outdoor units?"],
+                    "safety_note": None,
+                    "confidence": {
+                        "level": "medium",
+                        "what_would_change": "If cleaning the filter restores cooling.",
+                    },
+                    "follow_up_question": None,
+                },
+            ),
+            _tool_block(
+                "build_provider_brief",
+                {
+                    "what_is_wrong": "Split AC making rattling noise and not cooling",
+                    "since_when": "Since yesterday",
+                    "already_tried": "Nothing yet",
+                    "what_to_check": "Indoor blower fan and cooling coil",
+                },
+            ),
+            _tool_block(
+                "quote_checklist",
+                {
+                    "visit_charge": "Ask for visit fee upfront.",
+                    "labour": "Ask for itemised labour.",
+                    "parts": "Ask for parts breakdown.",
+                    "warranty": "Ask for written warranty.",
+                    "time_estimate": "Ask expected duration.",
+                    "scope_change_rule": "Confirm approval before extra work.",
+                },
+            ),
+        ]
+    )
+    client = _FakeAnthropicClient([fake_resp])
+    res = analyze_need("My AC is making a noise", client=client)
+    assert res.error_fallback is False
+    assert res.called_tools == ["triage_need", "build_provider_brief", "quote_checklist"]
+    assert res.card is not None
+    assert "'" in res.card.need_summary and "\u2019" not in res.card.need_summary
+    assert res.card.provider_brief is not None
+    assert "Split AC making rattling noise" in res.card.provider_brief
+    assert res.card.quote_checklist is not None
+
+
+def test_llm_client_retries_once_on_policy_violation_then_succeeds() -> None:
+    bad_resp = SimpleNamespace(
+        content=[
+            _tool_block(
+                "triage_need",
+                {
+                    "need_summary": "Plumbing leak will cost ₹800.",
+                    "category": "plumbing",
+                    "urgency": "soon",
+                    "verdict": "book_professional",
+                    "first_checks": [],
+                    "questions_to_ask": ["Can you share an itemised quote?"],
+                    "confidence": {
+                        "level": "medium",
+                        "what_would_change": "Location of the leak.",
+                    },
+                },
+            )
+        ]
+    )
+    good_resp = SimpleNamespace(
+        content=[
+            _tool_block(
+                "triage_need",
+                {
+                    "need_summary": "Pipe joint under the sink may be loose or worn.",
+                    "category": "plumbing",
+                    "urgency": "soon",
+                    "verdict": "book_professional",
+                    "first_checks": ["Place a bowl underneath to catch drips."],
+                    "questions_to_ask": ["Can you provide an itemised quote before replacing parts?"],
+                    "confidence": {
+                        "level": "medium",
+                        "what_would_change": "Whether the drip stops when the angle valve is closed.",
+                    },
+                },
+            )
+        ]
+    )
+    client = _FakeAnthropicClient([bad_resp, good_resp])
+    res = analyze_need("Kitchen sink leaking", client=client)
+    assert client.messages.calls == 2
+    assert res.error_fallback is False
+    assert res.card is not None
+    assert "₹" not in res.card.need_summary
+
+
+def test_llm_client_safe_fallback_for_urgent_hazard_after_two_failures() -> None:
+    bad_resp = SimpleNamespace(content=[_text_block("Just open a window and use the stove carefully.")])
+    client = _FakeAnthropicClient([bad_resp, bad_resp])
+    res = analyze_need("I smell gas near my stove", client=client)
+    assert res.error_fallback is True
+    assert res.card is not None
+    assert res.card.verdict == Verdict.URGENT_PROFESSIONAL
+    assert res.card.first_checks == []
+
+
+def test_calendar_ics_export_format() -> None:
+    ics = build_ics_reminder(title="AC servicing, check", interval_days=180).decode("utf-8")
+    assert "BEGIN:VCALENDAR\r\n" in ics
+    assert "BEGIN:VEVENT\r\n" in ics
+    assert "SUMMARY:AC servicing\\, check\r\n" in ics
+    assert "END:VCALENDAR\r\n" in ics
+
+
+def test_home_log_serialization_and_bridge() -> None:
+    entry = build_log_entry("AC filter checked", Category.AC, Verdict.SELF_CHECK_FIRST, interval_days=90)
+    raw = serialize_log_entries([entry])
+    parsed = parse_log_entries(raw)
+    assert len(parsed) == 1
+    assert parsed[0].summary == "AC filter checked"
+
+    state: dict = {}
+    bridge = BrowserLogBridge()
+    bridge.save_entry(state, entry)
+    assert len(state["home_log"]) == 1
+    bridge.reset(state)
+    assert state["home_log"] == []
+
+
+def test_rate_limit_session_and_global_store() -> None:
+    store = GlobalRateStore()
+    for _ in range(3):
+        assert store.check_and_increment("hash1", daily_cap=3).allowed is True
+    blocked = store.check_and_increment("hash1", daily_cap=3)
+    assert blocked.allowed is False
+
+    session_state = {"request_count": 0, "last_request_ts": 0.0}
+    first = check_rate_limit(session_state)
+    assert first.allowed is True
+    cooldown = check_rate_limit(session_state)
+    assert cooldown.allowed is False
