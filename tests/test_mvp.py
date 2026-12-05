@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from src.calendar_export import build_ics_reminder
 from src.guardrails import detect_urgent_hazard, validate_guardrails
-from src.llm_client import analyze_need
+from src.llm_client import analyze_need, resolve_provider
 from src.rate_limit import GlobalRateStore, check_rate_limit
 from src.schemas import (
     Category,
@@ -248,3 +248,66 @@ def test_rate_limit_session_and_global_store() -> None:
     assert first.allowed is True
     cooldown = check_rate_limit(session_state)
     assert cooldown.allowed is False
+
+
+def test_gemini_and_groq_provider_adapters_and_switch(monkeypatch) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    assert resolve_provider() == "groq"
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    assert resolve_provider() == "gemini"
+
+    # Mock Gemini client (.models.generate_content -> function_calls)
+    gemini_resp = SimpleNamespace(
+        function_calls=[
+            SimpleNamespace(
+                name="triage_need",
+                args={
+                    "need_summary": "AC remote likely needs fresh batteries.",
+                    "category": "AC",
+                    "urgency": "can_wait",
+                    "verdict": "self_check_first",
+                    "first_checks": ["Replace AAA batteries in the remote."],
+                    "questions_to_ask": [],
+                    "confidence": {
+                        "level": "high",
+                        "what_would_change": "If fresh batteries do not fix the display.",
+                    },
+                },
+            )
+        ],
+        candidates=[],
+        text=None,
+    )
+    fake_gemini = SimpleNamespace(
+        models=SimpleNamespace(generate_content=lambda **kwargs: gemini_resp)
+    )
+    gem_res = analyze_need("AC remote screen is blank", client=fake_gemini, provider="gemini")
+    assert gem_res.provider == "gemini"
+    assert gem_res.error_fallback is False
+    assert gem_res.card is not None
+    assert gem_res.card.verdict == Verdict.SELF_CHECK_FIRST
+
+    # Mock Groq client (.chat.completions.create -> choices[0].message.tool_calls)
+    groq_msg = SimpleNamespace(
+        content=None,
+        tool_calls=[
+            SimpleNamespace(
+                function=SimpleNamespace(
+                    name="export_calendar",
+                    arguments='{"title": "AC servicing reminder", "interval_days": 180}',
+                )
+            )
+        ],
+    )
+    groq_resp = SimpleNamespace(choices=[SimpleNamespace(message=groq_msg)])
+    fake_groq = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(create=lambda **kwargs: groq_resp)
+        )
+    )
+    groq_res = analyze_need("Remind me in 6 months to service my AC", client=fake_groq, provider="groq")
+    assert groq_res.provider == "groq"
+    assert groq_res.error_fallback is False
+    assert groq_res.called_tools == ["export_calendar"]
+    assert groq_res.calendar_payload is not None
+    assert groq_res.calendar_payload["interval_days"] == 180

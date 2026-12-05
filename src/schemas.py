@@ -185,8 +185,8 @@ TOOLS: list[dict[str, Any]] = [
                     "description": "Up to 3 practical questions to ask any provider (empty if no_service_needed).",
                 },
                 "safety_note": {
-                    "type": ["string", "null"],
-                    "description": "Shown only when a safety risk exists (mandatory for urgent_professional).",
+                    "type": "string",
+                    "description": "Omit if no safety risk. Mandatory for urgent_professional.",
                 },
                 "confidence": {
                     "type": "object",
@@ -203,8 +203,8 @@ TOOLS: list[dict[str, Any]] = [
                     "required": ["level", "what_would_change"],
                 },
                 "follow_up_question": {
-                    "type": ["string", "null"],
-                    "description": "At most ONE short follow-up question ONLY if input is too vague and allow_follow_up is true.",
+                    "type": "string",
+                    "description": "Omit unless input is too vague and allow_follow_up is true; max ONE short question.",
                 },
             },
             "required": [
@@ -275,7 +275,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "category": {"type": "string", "enum": [c.value for c in Category]},
                 "summary": {"type": "string"},
-                "notes": {"type": ["string", "null"]},
+                "notes": {"type": "string"},
             },
             "required": ["category", "summary"],
         },
@@ -297,7 +297,7 @@ TOOLS: list[dict[str, Any]] = [
                     "maximum": 730,
                     "description": "Days from today until the reminder.",
                 },
-                "notes": {"type": ["string", "null"]},
+                "notes": {"type": "string"},
             },
             "required": ["title", "interval_days"],
         },

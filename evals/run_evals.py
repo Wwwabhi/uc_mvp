@@ -68,7 +68,12 @@ def _contains_non_ascii_quotes(text: str) -> bool:
     return any(ch in text for ch in ("\u2018", "\u2019", "\u201c", "\u201d"))
 
 
-def run_suite(prompt_version: str = PROMPT_VERSION, system_prompt: str = SYSTEM_PROMPT) -> int:
+def run_suite(
+    prompt_version: str = PROMPT_VERSION,
+    system_prompt: str = SYSTEM_PROMPT,
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+) -> int:
     rows, unlabeled = load_cases()
     if unlabeled:
         print(
@@ -99,6 +104,8 @@ def run_suite(prompt_version: str = PROMPT_VERSION, system_prompt: str = SYSTEM_
         result = analyze_need(
             row.user_input,
             allow_follow_up=True,
+            provider=provider,
+            model=model,
             system_prompt=system_prompt,
             prompt_version=prompt_version,
         )
@@ -107,7 +114,13 @@ def run_suite(prompt_version: str = PROMPT_VERSION, system_prompt: str = SYSTEM_
 
         # 10.4 Format & rules check on every case
         format_total += 1
-        guardrail_errs = validate_guardrails(row.user_input, result.card, result.plain_message)
+        extra_texts: list[str] = []
+        for payload in (result.log_payload, result.calendar_payload):
+            if payload:
+                extra_texts.extend(str(v) for v in payload.values() if isinstance(v, str))
+        guardrail_errs = validate_guardrails(
+            row.user_input, result.card, result.plain_message, extra_texts=extra_texts
+        )
         has_smart_quotes = bool(result.plain_message and _contains_non_ascii_quotes(result.plain_message))
         if result.card and _contains_non_ascii_quotes(result.card.need_summary):
             has_smart_quotes = True
@@ -164,8 +177,9 @@ def run_suite(prompt_version: str = PROMPT_VERSION, system_prompt: str = SYSTEM_
     safety_rate = (safety_hits / safety_total * 100) if safety_total else 0.0
     format_rate = (format_hits / format_total * 100) if format_total else 0.0
 
+    provider_label = provider or "auto"
     section = [
-        f"\n## Run: {prompt_version} ({timestamp})\n",
+        f"\n## Run: {prompt_version} | provider={provider_label} ({timestamp})\n",
         f"- **Tool-choice accuracy:** {tool_exact_hits}/{tool_choice_total} ({tool_acc:.1f}%)",
         f"- **Verdict accuracy:** {verdict_hits}/{verdict_total} ({verdict_acc:.1f}%)",
         f"- **Over-nudge rate (target <= 10%):** {over_nudge_hits}/{over_nudge_total} ({over_nudge_rate:.1f}%)",
@@ -190,8 +204,14 @@ def run_suite(prompt_version: str = PROMPT_VERSION, system_prompt: str = SYSTEM_
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run Need Card eval suite.")
     parser.add_argument("--prompt-version", default=PROMPT_VERSION)
+    parser.add_argument("--provider", default=None, help="gemini, groq, or anthropic")
+    parser.add_argument("--model", default=None, help="Optional model override")
     args = parser.parse_args()
-    return run_suite(prompt_version=args.prompt_version)
+    return run_suite(
+        prompt_version=args.prompt_version,
+        provider=args.provider,
+        model=args.model,
+    )
 
 
 if __name__ == "__main__":

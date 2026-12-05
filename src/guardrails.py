@@ -116,13 +116,21 @@ def find_policy_violations(texts: Iterable[str]) -> list[str]:
     return sorted(set(violations))
 
 
-def validate_guardrails(user_text: str, card: Optional[NeedCard], plain_text: Optional[str]) -> list[str]:
+def validate_guardrails(
+    user_text: str,
+    card: Optional[NeedCard],
+    plain_text: Optional[str],
+    extra_texts: Optional[Iterable[str]] = None,
+) -> list[str]:
     """Validate safety and policy compliance. Returns a list of violation descriptions."""
     errors: list[str] = []
     texts_to_scan: list[str] = []
 
     if plain_text:
         texts_to_scan.append(plain_text)
+
+    if extra_texts:
+        texts_to_scan.extend(str(t) for t in extra_texts if t)
 
     if card is None and detect_urgent_hazard(user_text):
         errors.append(

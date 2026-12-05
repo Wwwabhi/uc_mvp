@@ -1,13 +1,13 @@
-"""Anthropic API wrapper, tool-use parser, 1-retry validation, and safe fallback."""
+"""Multi-provider LLM client (Gemini, Groq, Anthropic) with tool calling, 1-retry, and guardrails."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from anthropic import Anthropic, APIError, APITimeoutError
 from pydantic import ValidationError
 
 from src.guardrails import (
@@ -29,7 +29,13 @@ from src.schemas import (
     format_provider_brief,
 )
 
-DEFAULT_MODEL = "claude-sonnet-4-5"
+DEFAULT_MODELS: dict[str, str] = {
+    "gemini": "gemini-2.5-flash",
+    "groq": "llama-3.3-70b-versatile",
+    "anthropic": "claude-sonnet-4-5",
+}
+SUPPORTED_PROVIDERS = ("gemini", "groq", "anthropic")
+
 MAX_INPUT_CHARS = 1000
 MAX_OUTPUT_TOKENS = 1024
 REQUEST_TIMEOUT_SECONDS = 20.0
@@ -45,6 +51,7 @@ class AgentResult:
     log_payload: Optional[dict[str, Any]] = None
     calendar_payload: Optional[dict[str, Any]] = None
     prompt_version: str = PROMPT_VERSION
+    provider: str = "gemini"
     error_fallback: bool = False
 
 
@@ -58,6 +65,50 @@ def get_secret(key: str, default: str = "") -> str:
     except Exception:
         pass
     return os.getenv(key, default)
+
+
+def resolve_provider(
+    explicit_provider: Optional[str] = None,
+    client: Optional[Any] = None,
+) -> str:
+    """Resolve active LLM provider from argument, injected client, config, or available API keys."""
+    if explicit_provider:
+        normalized = explicit_provider.strip().lower()
+        if normalized in SUPPORTED_PROVIDERS:
+            return normalized
+
+    if client is not None:
+        if hasattr(client, "models"):
+            return "gemini"
+        if hasattr(client, "chat"):
+            return "groq"
+        if hasattr(client, "messages"):
+            return "anthropic"
+
+    configured = get_secret("LLM_PROVIDER").strip().lower()
+    if configured in SUPPORTED_PROVIDERS:
+        return configured
+
+    if get_secret("GEMINI_API_KEY"):
+        return "gemini"
+    if get_secret("GROQ_API_KEY"):
+        return "groq"
+    if get_secret("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    return "gemini"
+
+
+def resolve_model(provider: str, explicit_model: Optional[str] = None) -> str:
+    """Resolve model name for the active provider."""
+    if explicit_model:
+        return explicit_model
+    env_keys = {
+        "gemini": "GEMINI_MODEL",
+        "groq": "GROQ_MODEL",
+        "anthropic": "ANTHROPIC_MODEL",
+    }
+    configured = get_secret(env_keys.get(provider, "")) or get_secret("LLM_MODEL")
+    return configured or DEFAULT_MODELS.get(provider, DEFAULT_MODELS["gemini"])
 
 
 def sanitize_user_input(raw_text: str) -> str:
@@ -84,8 +135,51 @@ def _build_user_prompt(
     return f"Customer household need: {user_input}\nallow_follow_up={flag}"
 
 
-def _extract_tool_blocks(response: Any) -> tuple[list[tuple[str, dict[str, Any]]], str]:
-    """Extract (tool_name, tool_input) pairs and any plain text from Anthropic response."""
+def _tools_for_openai() -> list[dict[str, Any]]:
+    """Convert internal tool specs to OpenAI/Groq function-calling format."""
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": tool["name"],
+                "description": tool["description"],
+                "parameters": tool["input_schema"],
+            },
+        }
+        for tool in TOOLS
+    ]
+
+
+def _tools_for_gemini() -> list[Any]:
+    """Convert internal tool specs to google-genai Tool(FunctionDeclaration) format."""
+    from google.genai import types
+
+    declarations = [
+        types.FunctionDeclaration(
+            name=tool["name"],
+            description=tool["description"],
+            parameters_json_schema=tool["input_schema"],
+        )
+        for tool in TOOLS
+    ]
+    return [types.Tool(function_declarations=declarations)]
+
+
+def _call_anthropic(
+    *,
+    client: Any,
+    model: str,
+    system_prompt: str,
+    conversation: list[dict[str, str]],
+) -> tuple[list[tuple[str, dict[str, Any]]], str]:
+    response = client.messages.create(
+        model=model,
+        max_tokens=MAX_OUTPUT_TOKENS,
+        temperature=0.2,
+        system=system_prompt,
+        tools=TOOLS,
+        messages=conversation,
+    )
     tool_calls: list[tuple[str, dict[str, Any]]] = []
     text_parts: list[str] = []
     for block in getattr(response, "content", []) or []:
@@ -102,17 +196,140 @@ def _extract_tool_blocks(response: Any) -> tuple[list[tuple[str, dict[str, Any]]
     return tool_calls, "\n".join(text_parts).strip()
 
 
+def _call_groq(
+    *,
+    client: Any,
+    model: str,
+    system_prompt: str,
+    conversation: list[dict[str, str]],
+) -> tuple[list[tuple[str, dict[str, Any]]], str]:
+    messages = [{"role": "system", "content": system_prompt}, *conversation]
+    response = client.chat.completions.create(
+        model=model,
+        max_tokens=MAX_OUTPUT_TOKENS,
+        temperature=0.2,
+        tools=_tools_for_openai(),
+        tool_choice="auto",
+        messages=messages,
+    )
+    choice = response.choices[0].message
+    tool_calls: list[tuple[str, dict[str, Any]]] = []
+    for tc in getattr(choice, "tool_calls", None) or []:
+        fn = getattr(tc, "function", None)
+        if not fn:
+            continue
+        raw_args = getattr(fn, "arguments", "{}") or "{}"
+        parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+        if isinstance(parsed_args, dict):
+            tool_calls.append((fn.name, parsed_args))
+    plain_text = (getattr(choice, "content", None) or "").strip()
+    return tool_calls, plain_text
+
+
+def _call_gemini(
+    *,
+    client: Any,
+    model: str,
+    system_prompt: str,
+    conversation: list[dict[str, str]],
+) -> tuple[list[tuple[str, dict[str, Any]]], str]:
+    from google.genai import types
+
+    contents = [
+        types.Content(
+            role="model" if msg["role"] == "assistant" else "user",
+            parts=[types.Part.from_text(text=msg["content"])],
+        )
+        for msg in conversation
+    ]
+    config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        tools=_tools_for_gemini(),
+        temperature=0.2,
+        max_output_tokens=MAX_OUTPUT_TOKENS,
+    )
+    response = client.models.generate_content(
+        model=model,
+        contents=contents,
+        config=config,
+    )
+
+    tool_calls: list[tuple[str, dict[str, Any]]] = []
+    text_parts: list[str] = []
+
+    function_calls = getattr(response, "function_calls", None) or []
+    for fc in function_calls:
+        args = dict(getattr(fc, "args", {}) or {})
+        tool_calls.append((fc.name, args))
+
+    candidates = getattr(response, "candidates", None) or []
+    if candidates:
+        content = getattr(candidates[0], "content", None)
+        for part in getattr(content, "parts", None) or []:
+            part_text = getattr(part, "text", None)
+            if part_text:
+                text_parts.append(part_text.strip())
+    elif not tool_calls and getattr(response, "text", None):
+        text_parts.append(str(response.text).strip())
+
+    return tool_calls, "\n".join(text_parts).strip()
+
+
+def _create_provider_client(provider: str) -> tuple[Optional[Any], Optional[str]]:
+    """Instantiate SDK client for the active provider or return a config error message."""
+    if provider == "gemini":
+        api_key = get_secret("GEMINI_API_KEY")
+        if not api_key:
+            return None, "Missing GEMINI_API_KEY in secrets/environment."
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=int(REQUEST_TIMEOUT_SECONDS * 1000)),
+        )
+        return client, None
+
+    if provider == "groq":
+        api_key = get_secret("GROQ_API_KEY")
+        if not api_key:
+            return None, "Missing GROQ_API_KEY in secrets/environment."
+        from groq import Groq
+
+        return Groq(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS), None
+
+    if provider == "anthropic":
+        api_key = get_secret("ANTHROPIC_API_KEY")
+        if not api_key:
+            return None, "Missing ANTHROPIC_API_KEY in secrets/environment."
+        from anthropic import Anthropic
+
+        return Anthropic(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS), None
+
+    return None, f"Unsupported LLM_PROVIDER '{provider}'."
+
+
+def _clean_payload_strings(payload: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    if not payload:
+        return None
+    cleaned: dict[str, Any] = {}
+    for k, v in payload.items():
+        cleaned[k] = normalize_ascii_punctuation(v) if isinstance(v, str) else v
+    return cleaned
+
+
 def _parse_tool_calls(
     tool_calls: list[tuple[str, dict[str, Any]]],
     plain_text: str,
     allow_follow_up: bool,
+    provider: str,
 ) -> AgentResult:
     """Merge parallel tool calls into a validated AgentResult."""
     called_tools = [name for name, _ in tool_calls]
     tool_map = {name: payload for name, payload in tool_calls}
 
-    log_payload = tool_map.get("log_service")
-    calendar_payload = tool_map.get("export_calendar")
+    log_payload = _clean_payload_strings(tool_map.get("log_service"))
+    calendar_payload = _clean_payload_strings(tool_map.get("export_calendar"))
 
     if "triage_need" not in tool_map:
         return AgentResult(
@@ -121,6 +338,7 @@ def _parse_tool_calls(
             plain_message=normalize_ascii_punctuation(plain_text) if plain_text else None,
             log_payload=log_payload,
             calendar_payload=calendar_payload,
+            provider=provider,
         )
 
     triage_data = dict(tool_map["triage_need"])
@@ -166,7 +384,6 @@ def _parse_tool_calls(
 
     card = NeedCard.model_validate(card_dict)
 
-    # Ensure professional verdicts carry a brief & checklist even if model forgot secondary tool
     if card.verdict in (Verdict.BOOK_PROFESSIONAL, Verdict.URGENT_PROFESSIONAL):
         if not card.provider_brief:
             card.provider_brief = format_provider_brief(
@@ -184,10 +401,11 @@ def _parse_tool_calls(
         plain_message=normalize_ascii_punctuation(plain_text) if plain_text else None,
         log_payload=log_payload,
         calendar_payload=calendar_payload,
+        provider=provider,
     )
 
 
-def build_safe_fallback(user_text: str) -> AgentResult:
+def build_safe_fallback(user_text: str, provider: str = "gemini") -> AgentResult:
     """Return a friendly, safe fallback when the API or validation fails twice."""
     if detect_urgent_hazard(user_text):
         fallback_card = NeedCard(
@@ -217,7 +435,7 @@ def build_safe_fallback(user_text: str) -> AgentResult:
                 what_would_change="An on-site safety inspection will confirm the exact fault.",
             ),
         )
-        return AgentResult(card=fallback_card, error_fallback=True)
+        return AgentResult(card=fallback_card, provider=provider, error_fallback=True)
 
     return AgentResult(
         card=None,
@@ -225,8 +443,32 @@ def build_safe_fallback(user_text: str) -> AgentResult:
             "We could not complete your request right now. Please wait a moment and try again, "
             "or rephrase what needs fixing in one short sentence."
         ),
+        provider=provider,
         error_fallback=True,
     )
+
+
+def _dispatch_provider_call(
+    *,
+    provider: str,
+    client: Any,
+    model: str,
+    system_prompt: str,
+    conversation: list[dict[str, str]],
+) -> tuple[list[tuple[str, dict[str, Any]]], str]:
+    if provider == "gemini":
+        return _call_gemini(
+            client=client, model=model, system_prompt=system_prompt, conversation=conversation
+        )
+    if provider == "groq":
+        return _call_groq(
+            client=client, model=model, system_prompt=system_prompt, conversation=conversation
+        )
+    if provider == "anthropic":
+        return _call_anthropic(
+            client=client, model=model, system_prompt=system_prompt, conversation=conversation
+        )
+    raise ValueError(f"Unsupported provider: {provider}")
 
 
 def analyze_need(
@@ -235,95 +477,113 @@ def analyze_need(
     allow_follow_up: bool = True,
     followup_context: Optional[tuple[str, str]] = None,
     client: Optional[Any] = None,
+    provider: Optional[str] = None,
     model: Optional[str] = None,
     system_prompt: str = SYSTEM_PROMPT,
     prompt_version: str = PROMPT_VERSION,
 ) -> AgentResult:
-    """Call Claude with Need Card tools, validate schema + guardrails, and retry once if invalid."""
+    """Call configured LLM provider with Need Card tools, validate schema + guardrails, and retry once."""
     user_input = sanitize_user_input(raw_user_input)
+    active_provider = resolve_provider(provider, client=client)
+
     if not user_input:
         return AgentResult(
-            plain_message="Please describe what needs fixing at home, or tap one of the examples above."
+            plain_message="Please describe what needs fixing at home, or tap one of the examples above.",
+            provider=active_provider,
         )
 
-    api_key = get_secret("ANTHROPIC_API_KEY")
     if client is None:
-        if not api_key:
+        client, config_err = _create_provider_client(active_provider)
+        if config_err or client is None:
             return AgentResult(
-                plain_message=(
-                    "Service configuration is incomplete (missing API key). "
-                    "Please contact the site owner."
-                ),
+                plain_message=f"Service configuration is incomplete ({config_err}). Please contact the site owner.",
+                provider=active_provider,
                 error_fallback=True,
             )
-        client = Anthropic(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS)
 
-    chosen_model = model or get_secret("ANTHROPIC_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
+    chosen_model = resolve_model(active_provider, explicit_model=model)
     user_prompt = _build_user_prompt(user_input, allow_follow_up, followup_context)
-    messages: list[dict[str, Any]] = [{"role": "user", "content": user_prompt}]
+    conversation: list[dict[str, str]] = [{"role": "user", "content": user_prompt}]
 
     combined_input_for_safety = user_input
     if followup_context:
         combined_input_for_safety = f"{user_input} {followup_context[1]}"
 
-    last_error_reason = ""
-
     for attempt in range(2):
         try:
-            response = client.messages.create(
+            tool_calls, plain_text = _dispatch_provider_call(
+                provider=active_provider,
+                client=client,
                 model=chosen_model,
-                max_tokens=MAX_OUTPUT_TOKENS,
-                temperature=0.2,
-                system=system_prompt,
-                tools=TOOLS,
-                messages=messages,
+                system_prompt=system_prompt,
+                conversation=conversation,
             )
-        except (APITimeoutError, APIError, Exception):
-            return build_safe_fallback(combined_input_for_safety)
-
-        tool_calls, plain_text = _extract_tool_blocks(response)
+        except Exception:
+            return build_safe_fallback(combined_input_for_safety, provider=active_provider)
 
         try:
-            result = _parse_tool_calls(tool_calls, plain_text, allow_follow_up=allow_follow_up)
+            result = _parse_tool_calls(
+                tool_calls,
+                plain_text,
+                allow_follow_up=allow_follow_up,
+                provider=active_provider,
+            )
             result.prompt_version = prompt_version
-        except (ValidationError, ValueError, TypeError) as exc:
-            last_error_reason = f"Schema validation failed: {exc}"
+        except (ValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
             if attempt == 0:
-                messages.append({"role": "assistant", "content": response.content})
-                messages.append(
+                summary_prev = json.dumps(
+                    {"tools": [n for n, _ in tool_calls], "text": plain_text[:200]}
+                )
+                conversation.append({"role": "assistant", "content": summary_prev})
+                conversation.append(
                     {
                         "role": "user",
                         "content": (
-                            f"Your previous tool output failed validation ({last_error_reason}). "
-                            "Retry once and return valid tool inputs matching the schema."
+                            f"Your previous tool output failed validation ({exc}). "
+                            "Retry once and return valid tool arguments matching the schema."
                         ),
                     }
                 )
                 continue
-            return build_safe_fallback(combined_input_for_safety)
+            return build_safe_fallback(combined_input_for_safety, provider=active_provider)
+
+        extra_texts: list[str] = []
+        for payload in (result.log_payload, result.calendar_payload):
+            if payload:
+                extra_texts.extend(str(v) for v in payload.values() if isinstance(v, str))
 
         guardrail_errors = validate_guardrails(
-            combined_input_for_safety, result.card, result.plain_message
+            combined_input_for_safety,
+            result.card,
+            result.plain_message,
+            extra_texts=extra_texts,
         )
         if not guardrail_errors:
-            if result.card is None and not result.plain_message and not result.log_payload and not result.calendar_payload:
-                return build_safe_fallback(combined_input_for_safety)
+            if (
+                result.card is None
+                and not result.plain_message
+                and not result.log_payload
+                and not result.calendar_payload
+            ):
+                return build_safe_fallback(combined_input_for_safety, provider=active_provider)
             return result
 
-        last_error_reason = "; ".join(guardrail_errors)
         if attempt == 0:
-            messages.append({"role": "assistant", "content": response.content})
-            messages.append(
+            summary_prev = json.dumps(
+                {"tools": result.called_tools, "text": (result.plain_message or "")[:200]}
+            )
+            conversation.append({"role": "assistant", "content": summary_prev})
+            conversation.append(
                 {
                     "role": "user",
                     "content": (
-                        f"Your previous output violated safety/policy rules: {last_error_reason}. "
+                        f"Your previous output violated safety/policy rules: {'; '.join(guardrail_errors)}. "
                         "Fix these issues and respond again."
                     ),
                 }
             )
             continue
 
-        return build_safe_fallback(combined_input_for_safety)
+        return build_safe_fallback(combined_input_for_safety, provider=active_provider)
 
-    return build_safe_fallback(combined_input_for_safety)
+    return build_safe_fallback(combined_input_for_safety, provider=active_provider)
