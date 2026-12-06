@@ -62,9 +62,9 @@ GLOBAL_CSS = """
     height: 0;
   }
 
-  /* Studio backdrop outside the phone frame on desktop */
-  [data-testid="stAppViewContainer"] {
-    background: radial-gradient(circle at top, #E2E8F0 0%, #CBD5E1 100%) !important;
+  /* Plain white backdrop outside the phone frame on desktop */
+  html, body, [data-testid="stAppViewContainer"], [data-testid="stApp"] {
+    background: #FFFFFF !important;
   }
 
   /* Phone-like container wrapping the entire Streamlit app */
@@ -80,7 +80,7 @@ GLOBAL_CSS = """
     background: #F8FAFC !important;
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
-    box-shadow: 0 28px 65px -12px rgba(15, 23, 42, 0.38), 0 0 0 2px #334155 !important;
+    box-shadow: none !important;
     padding: 3rem 1rem 3.2rem 1rem !important;
     overflow: visible !important;
   }
