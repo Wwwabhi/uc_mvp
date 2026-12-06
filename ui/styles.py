@@ -133,7 +133,7 @@ GLOBAL_CSS = """
     z-index: 20;
   }
 
-  /* Scrollable inner phone viewport with consistent left/right gutters */
+  /* Scrollable inner phone viewport with consistent 20px left/right gutters */
   [data-testid="stMainBlockContainer"] > div,
   .block-container > div {
     flex: 1 1 auto !important;
@@ -141,7 +141,7 @@ GLOBAL_CSS = """
     height: 100% !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
-    padding: 0 1rem 1rem 1rem !important;
+    padding: 0 1.25rem 1.25rem 1.25rem !important;
     scrollbar-width: thin;
   }
 
@@ -186,41 +186,59 @@ GLOBAL_CSS = """
     }
   }
 
-  /* Full-bleed grey top 1/3 region unifying topbar icons + heading + illustration */
-  [data-testid="stVerticalBlock"]:has(> .stElementContainer .nc-hero-scope),
-  [data-testid="stVerticalBlock"]:has(.nc-hero-scope) {
+  /* Full-bleed grey top 1/3 region ONLY (never match outer root stVerticalBlock containing form) */
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
     background: #F8F8F8 !important;
-    margin-left: -1rem !important;
-    margin-right: -1rem !important;
-    width: calc(100% + 2rem) !important;
-    padding: 0.75rem 1rem 1.25rem 1rem !important;
+    margin-left: -1.25rem !important;
+    margin-right: -1.25rem !important;
+    width: calc(100% + 2.5rem) !important;
+    padding: 0.75rem 1.25rem 1.5rem 1.25rem !important;
     border-bottom: 1px solid #EFEFF4 !important;
   }
 
-  /* Keep inner vertical block transparent if nested */
-  [data-testid="stVerticalBlock"]:has(.nc-hero-scope) [data-testid="stVerticalBlock"] {
-    background: transparent !important;
-    margin: 0 !important;
-    width: 100% !important;
-    padding: 0 !important;
-    border: none !important;
-  }
-
-  /* Circular icon buttons for topbar back/help */
-  [data-testid="stVerticalBlock"]:has(.nc-hero-scope) [data-testid="stButton"] > button {
-    width: 40px !important;
-    min-width: 40px !important;
-    height: 40px !important;
-    min-height: 40px !important;
+  /* Icon buttons strictly scoped by widget key */
+  .st-key-back_btn button {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
     border-radius: 9999px !important;
     padding: 0 !important;
-    font-size: 1.05rem !important;
+    font-size: 1.15rem !important;
+    background: transparent !important;
+    border: none !important;
+    color: #1A1B23 !important;
+    box-shadow: none !important;
+  }
+
+  .st-key-back_btn button:hover {
+    background: #EDEDF9 !important;
+  }
+
+  .st-key-help_btn {
+    display: flex !important;
+    justify-content: flex-end !important;
+  }
+
+  .st-key-help_btn button {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    border-radius: 9999px !important;
+    padding: 0 !important;
+    font-size: 0.95rem !important;
+    font-weight: 600 !important;
     background: #FFFFFF !important;
     border: 1px solid #C4C5D7 !important;
-    color: #1A1B23 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
+    color: #434655 !important;
+    box-shadow: none !important;
+  }
+
+  .st-key-help_btn button:hover {
+    background: #F3F2FE !important;
+    border-color: #630ED4 !important;
+    color: #630ED4 !important;
   }
 
   .nc-hero-grid {
@@ -228,7 +246,7 @@ GLOBAL_CSS = """
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding-top: 0.25rem;
+    padding-top: 1.1rem;
   }
 
   .nc-hero-copy {
@@ -264,20 +282,25 @@ GLOBAL_CSS = """
     justify-content: center;
   }
 
-  /* Pill-shaped example chips */
-  [data-testid="stVerticalBlock"]:has(.nc-chips-scope) [data-testid="stButton"] > button {
+  /* Pill-shaped example chips strictly scoped by widget keys */
+  .st-key-chip_0 button,
+  .st-key-chip_1 button,
+  .st-key-chip_2 button {
     border-radius: 9999px !important;
     border: 1px solid #C4C5D7 !important;
     background: #FFFFFF !important;
     color: #1A1B23 !important;
-    font-size: 0.78rem !important;
+    font-size: 0.76rem !important;
     font-weight: 600 !important;
-    min-height: 38px !important;
-    padding: 0.35rem 0.45rem !important;
+    min-height: 36px !important;
+    height: auto !important;
+    padding: 0.32rem 0.45rem !important;
     box-shadow: none !important;
   }
 
-  [data-testid="stVerticalBlock"]:has(.nc-chips-scope) [data-testid="stButton"] > button:hover {
+  .st-key-chip_0 button:hover,
+  .st-key-chip_1 button:hover,
+  .st-key-chip_2 button:hover {
     background: #F3F2FE !important;
     border-color: #630ED4 !important;
     color: #630ED4 !important;

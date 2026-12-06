@@ -240,15 +240,13 @@ def main() -> None:
         st.markdown('<div class="nc-spacer"></div>', unsafe_allow_html=True)
 
     # 3 Pill Example Chips (1-tap immediate triage)
-    with st.container():
-        st.markdown('<span class="nc-chips-scope"></span>', unsafe_allow_html=True)
-        chip_cols = st.columns(3)
-        for idx, (chip_label, chip_prompt) in enumerate(EXAMPLE_CHIPS):
-            with chip_cols[idx]:
-                if st.button(chip_label, key=f"chip_{idx}", use_container_width=True):
-                    st.session_state.need_text = chip_prompt
-                    st.session_state.pending_followup = None
-                    st.session_state.auto_submit_text = chip_prompt
+    chip_cols = st.columns(3)
+    for idx, (chip_label, chip_prompt) in enumerate(EXAMPLE_CHIPS):
+        with chip_cols[idx]:
+            if st.button(chip_label, key=f"chip_{idx}", use_container_width=True):
+                st.session_state.need_text = chip_prompt
+                st.session_state.pending_followup = None
+                st.session_state.auto_submit_text = chip_prompt
 
     # Bottom Input Form
     with st.form("need_input_form", clear_on_submit=False):
