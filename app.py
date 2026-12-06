@@ -194,32 +194,32 @@ def main() -> None:
     log_bridge = BrowserLogBridge()
     log_entries = log_bridge.load(st.session_state)
 
-    # Top App Bar inside grey top region (back button + help toggle)
-    st.markdown('<div class="nc-topbar-marker"></div>', unsafe_allow_html=True)
-    bar_left, bar_mid, bar_right = st.columns([1, 4, 1])
-    with bar_left:
-        if st.button("←", key="back_btn", help="Start over"):
-            _reset_to_home()
-            st.rerun()
-    with bar_right:
-        if st.button("?", key="help_btn", help="How Need Card works"):
-            st.session_state.show_help = not st.session_state.show_help
+    # Unified grey top 1/3 region (top app bar + #630ED4 title + SVG illustration)
+    with st.container():
+        st.markdown('<span class="nc-hero-scope"></span>', unsafe_allow_html=True)
+        bar_left, bar_mid, bar_right = st.columns([1, 4, 1])
+        with bar_left:
+            if st.button("←", key="back_btn"):
+                _reset_to_home()
+                st.rerun()
+        with bar_right:
+            if st.button("?", key="help_btn"):
+                st.session_state.show_help = not st.session_state.show_help
 
-    # Hero Heading + Purple Tag Illustration
-    st.markdown(
-        f"""
-        <div class="nc-hero-wrap">
-          <div class="nc-hero-grid">
-            <div class="nc-hero-copy">
-              <h1 class="nc-hero-title">Need Card</h1>
-              <p class="nc-hero-sub">Describe what needs fixing at home. Get honest next steps before you book.</p>
+        st.markdown(
+            f"""
+            <div class="nc-hero-wrap">
+              <div class="nc-hero-grid">
+                <div class="nc-hero-copy">
+                  <h1 class="nc-hero-title" style="color: #630ED4 !important;">Need Card</h1>
+                  <p class="nc-hero-sub">Describe what needs fixing at home. Get honest next steps before you book.</p>
+                </div>
+                <div class="nc-hero-art">{HERO_TAG_SVG}</div>
+              </div>
             </div>
-            <div class="nc-hero-art">{HERO_TAG_SVG}</div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+            """,
+            unsafe_allow_html=True,
+        )
 
     if st.session_state.show_help:
         st.info(
@@ -240,14 +240,15 @@ def main() -> None:
         st.markdown('<div class="nc-spacer"></div>', unsafe_allow_html=True)
 
     # 3 Pill Example Chips (1-tap immediate triage)
-    st.markdown('<div class="nc-chips-marker"></div>', unsafe_allow_html=True)
-    chip_cols = st.columns(3)
-    for idx, (chip_label, chip_prompt) in enumerate(EXAMPLE_CHIPS):
-        with chip_cols[idx]:
-            if st.button(chip_label, key=f"chip_{idx}", use_container_width=True):
-                st.session_state.need_text = chip_prompt
-                st.session_state.pending_followup = None
-                st.session_state.auto_submit_text = chip_prompt
+    with st.container():
+        st.markdown('<span class="nc-chips-scope"></span>', unsafe_allow_html=True)
+        chip_cols = st.columns(3)
+        for idx, (chip_label, chip_prompt) in enumerate(EXAMPLE_CHIPS):
+            with chip_cols[idx]:
+                if st.button(chip_label, key=f"chip_{idx}", use_container_width=True):
+                    st.session_state.need_text = chip_prompt
+                    st.session_state.pending_followup = None
+                    st.session_state.auto_submit_text = chip_prompt
 
     # Bottom Input Form
     with st.form("need_input_form", clear_on_submit=False):

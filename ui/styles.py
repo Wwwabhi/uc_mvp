@@ -133,7 +133,7 @@ GLOBAL_CSS = """
     z-index: 20;
   }
 
-  /* Scrollable inner phone viewport between Dynamic Island and Home Indicator */
+  /* Scrollable inner phone viewport with consistent left/right gutters */
   [data-testid="stMainBlockContainer"] > div,
   .block-container > div {
     flex: 1 1 auto !important;
@@ -141,7 +141,7 @@ GLOBAL_CSS = """
     height: 100% !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
-    padding: 0 0 1rem 0 !important;
+    padding: 0 1rem 1rem 1rem !important;
     scrollbar-width: thin;
   }
 
@@ -178,7 +178,7 @@ GLOBAL_CSS = """
     .block-container > div {
       height: auto !important;
       overflow: visible !important;
-      padding: 0 !important;
+      padding: 0 0.9rem 1rem 0.9rem !important;
     }
     .block-container::before,
     .block-container::after {
@@ -186,19 +186,28 @@ GLOBAL_CSS = """
     }
   }
 
-  /* Top grey header region matching the Material 3 design */
-  [data-testid="stElementContainer"]:has(.nc-topbar-marker) + [data-testid="stElementContainer"] {
+  /* Full-bleed grey top 1/3 region unifying topbar icons + heading + illustration */
+  [data-testid="stVerticalBlock"]:has(> .stElementContainer .nc-hero-scope),
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope) {
     background: #F8F8F8 !important;
-    padding: 0.75rem 1.1rem 0.2rem 1.1rem !important;
+    margin-left: -1rem !important;
+    margin-right: -1rem !important;
+    width: calc(100% + 2rem) !important;
+    padding: 0.75rem 1rem 1.25rem 1rem !important;
+    border-bottom: 1px solid #EFEFF4 !important;
+  }
+
+  /* Keep inner vertical block transparent if nested */
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope) [data-testid="stVerticalBlock"] {
+    background: transparent !important;
     margin: 0 !important;
+    width: 100% !important;
+    padding: 0 !important;
+    border: none !important;
   }
 
-  [data-testid="stElementContainer"]:has(.nc-topbar-marker) + [data-testid="stElementContainer"] [data-testid="stHorizontalBlock"] {
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-  }
-
-  [data-testid="stElementContainer"]:has(.nc-topbar-marker) + [data-testid="stElementContainer"] [data-testid="stButton"] > button {
+  /* Circular icon buttons for topbar back/help */
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope) [data-testid="stButton"] > button {
     width: 40px !important;
     min-width: 40px !important;
     height: 40px !important;
@@ -206,23 +215,12 @@ GLOBAL_CSS = """
     border-radius: 9999px !important;
     padding: 0 !important;
     font-size: 1.05rem !important;
+    background: #FFFFFF !important;
+    border: 1px solid #C4C5D7 !important;
+    color: #1A1B23 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-  }
-
-  .nc-hero-wrap {
-    background: #F8F8F8;
-    padding: 0.5rem 1.15rem 1.45rem 1.15rem;
-    margin-bottom: 0.25rem;
-    border-bottom: 1px solid #F1F1F5;
-  }
-
-  .nc-topbar-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.9rem;
   }
 
   .nc-hero-grid {
@@ -230,6 +228,7 @@ GLOBAL_CSS = """
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    padding-top: 0.25rem;
   }
 
   .nc-hero-copy {
@@ -237,14 +236,16 @@ GLOBAL_CSS = """
     min-width: 0;
   }
 
-  .nc-hero-title {
-    font-family: 'Inter', sans-serif;
-    font-size: 1.9rem;
-    font-weight: 700;
-    line-height: 1.15;
-    letter-spacing: -0.4px;
-    color: #630ED4;
-    margin: 0 0 0.4rem 0;
+  .nc-hero-wrap h1.nc-hero-title,
+  h1.nc-hero-title {
+    font-family: 'Inter', sans-serif !important;
+    font-size: 1.9rem !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.4px !important;
+    color: #630ED4 !important;
+    margin: 0 0 0.4rem 0 !important;
+    padding: 0 !important;
   }
 
   .nc-hero-sub {
@@ -255,56 +256,34 @@ GLOBAL_CSS = """
   }
 
   .nc-hero-art {
-    width: 96px;
-    height: 96px;
+    width: 94px;
+    height: 94px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
-  /* Side padding for body blocks outside the full-bleed top hero */
-  [data-testid="stForm"],
-  [data-testid="stHorizontalBlock"],
-  [data-testid="stAlert"],
-  [data-testid="stExpander"],
-  .nc-card,
-  .nc-section-title,
-  .nc-brief-box,
-  .nc-confidence,
-  .nc-footer,
-  .nc-spacer {
-    margin-left: 1.1rem !important;
-    margin-right: 1.1rem !important;
-  }
-
-  /* Keep nested horizontal blocks inside cards/forms flush */
-  [data-testid="stForm"] [data-testid="stHorizontalBlock"],
-  [data-testid="stExpander"] [data-testid="stHorizontalBlock"] {
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-  }
-
   /* Pill-shaped example chips */
-  [data-testid="stElementContainer"]:has(.nc-chips-marker) + [data-testid="stElementContainer"] [data-testid="stButton"] > button {
+  [data-testid="stVerticalBlock"]:has(.nc-chips-scope) [data-testid="stButton"] > button {
     border-radius: 9999px !important;
     border: 1px solid #C4C5D7 !important;
     background: #FFFFFF !important;
     color: #1A1B23 !important;
-    font-size: 0.8rem !important;
+    font-size: 0.78rem !important;
     font-weight: 600 !important;
     min-height: 38px !important;
-    padding: 0.35rem 0.5rem !important;
+    padding: 0.35rem 0.45rem !important;
     box-shadow: none !important;
   }
 
-  [data-testid="stElementContainer"]:has(.nc-chips-marker) + [data-testid="stElementContainer"] [data-testid="stButton"] > button:hover {
+  [data-testid="stVerticalBlock"]:has(.nc-chips-scope) [data-testid="stButton"] > button:hover {
     background: #F3F2FE !important;
     border-color: #630ED4 !important;
     color: #630ED4 !important;
   }
 
-  /* Clean borderless form wrapper matching the docked bottom sheet look */
+  /* Clean borderless form wrapper matching docked bottom sheet look */
   [data-testid="stForm"] {
     border: none !important;
     padding: 0 !important;
@@ -373,7 +352,7 @@ GLOBAL_CSS = """
 
   /* Open breathing space on initial screen to dock input & CTA toward bottom */
   .nc-spacer {
-    height: 128px;
+    height: 112px;
   }
 
   .nc-card {
