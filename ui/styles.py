@@ -69,31 +69,48 @@ GLOBAL_CSS = """
 
   @media (min-width: 540px) {
     [data-testid="stMain"] {
+      height: 100vh !important;
       min-height: 100vh !important;
       display: flex !important;
-      flex-direction: column !important;
-      padding: 1rem 0 !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      overflow: hidden !important;
     }
   }
 
-  /* Phone-like container wrapping the entire Streamlit app */
+  /* Fixed phone hardware frame; inner content scrolls inside safe-area padding */
   [data-testid="stMainBlockContainer"],
   .block-container {
     position: relative !important;
     max-width: 391px !important;
     width: 100% !important;
-    height: auto !important;
-    min-height: 780px !important;
+    height: 780px !important;
+    max-height: calc(100vh - 20px) !important;
     flex: none !important;
-    margin: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 auto !important;
     background: #F8FAFC !important;
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
     box-shadow: none !important;
-    padding: 3rem 1rem 3.2rem 1rem !important;
-    overflow: visible !important;
+    padding: 46px 0 28px 0 !important;
+    overflow: hidden !important;
     transform: scale(0.95) !important;
     transform-origin: center center !important;
+  }
+
+  /* Scrollable inner phone viewport between Dynamic Island and Home Indicator */
+  [data-testid="stMainBlockContainer"] > div,
+  .block-container > div {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 0.35rem 0.95rem 1.25rem 0.95rem !important;
+    scrollbar-width: thin;
   }
 
   /* Phone speaker / Dynamic Island pill */
@@ -126,20 +143,33 @@ GLOBAL_CSS = """
 
   /* Edge-to-edge native fit on actual phones */
   @media (max-width: 539px) {
-    [data-testid="stAppViewContainer"] {
+    [data-testid="stAppViewContainer"],
+    [data-testid="stApp"] {
       background: #F8FAFC !important;
+    }
+    [data-testid="stMain"] {
+      height: auto !important;
+      overflow: visible !important;
     }
     [data-testid="stMainBlockContainer"],
     .block-container {
       max-width: 100% !important;
       height: auto !important;
+      max-height: none !important;
       min-height: 100vh !important;
       margin: 0 !important;
       border: none !important;
       border-radius: 0 !important;
       box-shadow: none !important;
       padding: 1.1rem 0.9rem 2.2rem 0.9rem !important;
+      overflow: visible !important;
       transform: none !important;
+    }
+    [data-testid="stMainBlockContainer"] > div,
+    .block-container > div {
+      height: auto !important;
+      overflow: visible !important;
+      padding: 0 !important;
     }
     .block-container::before,
     .block-container::after {
