@@ -68,16 +68,20 @@ GLOBAL_CSS = """
   }
 
   /* Phone-like container wrapping the entire Streamlit app */
+  [data-testid="stMainBlockContainer"],
   .block-container {
-    position: relative;
+    position: relative !important;
     max-width: 412px !important;
-    min-height: 780px;
-    margin: 1.4rem auto 2rem auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 780px !important;
+    flex: none !important;
+    margin: 1.4rem auto 2.5rem auto !important;
     background: #F8FAFC !important;
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
     box-shadow: 0 28px 65px -12px rgba(15, 23, 42, 0.38), 0 0 0 2px #334155 !important;
-    padding: 3rem 1rem 2.6rem 1rem !important;
+    padding: 3rem 1rem 3.2rem 1rem !important;
     overflow: visible !important;
   }
 
@@ -114,9 +118,11 @@ GLOBAL_CSS = """
     [data-testid="stAppViewContainer"] {
       background: #F8FAFC !important;
     }
+    [data-testid="stMainBlockContainer"],
     .block-container {
       max-width: 100% !important;
-      min-height: 100vh;
+      height: auto !important;
+      min-height: 100vh !important;
       margin: 0 !important;
       border: none !important;
       border-radius: 0 !important;

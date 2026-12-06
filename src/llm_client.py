@@ -394,6 +394,17 @@ def _parse_tool_calls(
         )
 
     triage_data = dict(tool_map["triage_need"])
+    if not triage_data.get("need_summary") and "build_provider_brief" in tool_map:
+        triage_data["need_summary"] = str(tool_map["build_provider_brief"].get("what_is_wrong", "")).strip()
+    if isinstance(triage_data.get("confidence"), str):
+        triage_data["confidence"] = {
+            "level": triage_data["confidence"],
+            "what_would_change": "An on-site inspection will confirm the exact cause.",
+        }
+    elif isinstance(triage_data.get("confidence"), dict) and not triage_data["confidence"].get("what_would_change"):
+        triage_data["confidence"]["what_would_change"] = "An on-site inspection will confirm the exact cause."
+    triage_data.setdefault("first_checks", [])
+    triage_data.setdefault("questions_to_ask", [])
     if not allow_follow_up:
         triage_data["follow_up_question"] = None
         triage_data["follow_up_options"] = []
@@ -731,23 +742,24 @@ def analyze_need(
     except Exception as exc:
         last_failure_reason = _sanitize_exception_reason(exc)
         logger.warning("Primary provider call failed (provider=%s, reason=%s)", active_provider, last_failure_reason)
-        # Automatic secondary free-provider failover (only when caller did not inject a custom client/provider)
-        if not explicit_client_passed and explicit_provider is None:
-            fallback_order = [p for p in ("groq", "gemini") if p != active_provider]
-            for alt_provider in fallback_order:
-                alt_client, alt_err = _create_provider_client(alt_provider)
-                if alt_client and not alt_err:
-                    try:
-                        alt_res = _run_with_client(
-                            alt_provider, alt_client, resolve_model(alt_provider)
-                        )
-                        if alt_res is not None:
-                            return alt_res
-                    except Exception as alt_exc:
-                        last_failure_reason = (
-                            f"{last_failure_reason}|failover({alt_provider}):{_sanitize_exception_reason(alt_exc)}"
-                        )
-                        continue
+
+    # Automatic secondary free-provider failover on error OR repeated schema/guardrail failure
+    if not explicit_client_passed and explicit_provider is None:
+        fallback_order = [p for p in ("groq", "gemini") if p != active_provider]
+        for alt_provider in fallback_order:
+            alt_client, alt_err = _create_provider_client(alt_provider)
+            if alt_client and not alt_err:
+                try:
+                    alt_res = _run_with_client(
+                        alt_provider, alt_client, resolve_model(alt_provider)
+                    )
+                    if alt_res is not None:
+                        return alt_res
+                except Exception as alt_exc:
+                    last_failure_reason = (
+                        f"{last_failure_reason}|failover({alt_provider}):{_sanitize_exception_reason(alt_exc)}"
+                    )
+                    continue
 
     return build_safe_fallback(
         combined_input_for_safety,
