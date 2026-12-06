@@ -94,11 +94,11 @@ GLOBAL_CSS = """
     display: flex !important;
     flex-direction: column !important;
     margin: 0 auto !important;
-    background: linear-gradient(to bottom, #F8F8F8 0, #F8F8F8 44px, #FFFFFF 44px) !important;
+    background: #FFFFFF !important;
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
     box-shadow: none !important;
-    padding: 40px 0 24px 0 !important;
+    padding: 0 0 22px 0 !important;
     overflow: hidden !important;
     transform: scale(0.95) !important;
     transform-origin: center center !important;
@@ -184,6 +184,22 @@ GLOBAL_CSS = """
     .block-container::after {
       display: none !important;
     }
+    [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
+      padding-top: 0.65rem !important;
+    }
+  }
+
+  /* Take non-visual style/marker/localStorage slots out of flex flow so top hero sits flush */
+  [data-testid="stElementContainer"]:has(style),
+  [data-testid="stElementContainer"]:has(.nc-hero-scope),
+  .st-key-nc_ls_read {
+    position: absolute !important;
+    width: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
   }
 
   /* Full-bleed grey top 1/3 region ONLY (never match outer root stVerticalBlock containing form) */
@@ -200,7 +216,7 @@ GLOBAL_CSS = """
     max-width: none !important;
     width: 100% !important;
     margin: 0 !important;
-    padding: 0.55rem 1.25rem 1.5rem 1.25rem !important;
+    padding: 2.75rem 1.25rem 1.45rem 1.25rem !important;
     border-bottom: 1px solid #EFEFF4 !important;
   }
 
@@ -254,7 +270,7 @@ GLOBAL_CSS = """
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding-top: 1.1rem;
+    padding-top: 1.25rem;
   }
 
   .nc-hero-copy {
@@ -383,7 +399,7 @@ GLOBAL_CSS = """
 
   /* Open breathing space on initial screen to dock input & CTA toward bottom */
   .nc-spacer {
-    height: 112px;
+    height: 118px;
   }
 
   .nc-card {

@@ -191,9 +191,6 @@ def main() -> None:
     inject_styles()
     _init_session_state()
 
-    log_bridge = BrowserLogBridge()
-    log_entries = log_bridge.load(st.session_state)
-
     # Unified grey top 1/3 region (top app bar + #630ED4 title + SVG illustration)
     with st.container():
         st.markdown('<span class="nc-hero-scope"></span>', unsafe_allow_html=True)
@@ -321,6 +318,9 @@ def main() -> None:
                     followup_context=(pf["question"], "Not sure / no extra details"),
                 )
                 st.rerun()
+
+    log_bridge = BrowserLogBridge()
+    log_entries = log_bridge.load(st.session_state)
 
     # Render Result (NeedCard, standalone log/calendar tool action, or plain message)
     result: Optional[AgentResult] = st.session_state.current_result
