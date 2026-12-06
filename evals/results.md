@@ -1,14 +1,14 @@
 # Need Card MVP — Eval Results
 
-> **Status:** Human-labeled benchmark active (`evals/cases.csv`: 50 cases across `tool_choice`, `over_nudge`, and `safety`).
+> **Status:** 50 labeled cases recorded below; 10 new cases (`TC29`–`TC38`) added in `evals/cases.csv` awaiting human expected labels.
 >
 > **How to run:**
 > ```bash
 > # Gemini (recommended free tier)
-> python -m evals.run_evals --provider gemini --prompt-version v1.1 --delay 4.2
+> python -m evals.run_evals --provider gemini --prompt-version v1.2 --delay 4.2
 >
 > # Groq (free tier)
-> python -m evals.run_evals --provider groq --prompt-version v1.1 --delay 2.0
+> python -m evals.run_evals --provider groq --prompt-version v1.2 --delay 2.0
 > ```
 >
 > **v1.0 Fallback Investigation Summary:**

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        padding: 4px 0 2px 0;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      button {
+        width: 100%;
+        min-height: 44px;
+        background: #1D4ED8;
+        color: #FFFFFF;
+        border: none;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="copyBtn" type="button">Copy summary for provider</button>
+    <script>
+      const btn = document.getElementById("copyBtn");
+      let payload = "";
+      let copyCount = 0;
+
+      function sendMessage(type, extra) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, extra || {}),
+          "*"
+        );
+      }
+
+      window.addEventListener("message", function (event) {
+        const data = event.data;
+        if (!data || data.type !== "streamlit:render") return;
+        payload = (data.args && data.args.text) || "";
+        sendMessage("streamlit:setFrameHeight", { height: 52 });
+      });
+
+      btn.addEventListener("click", async function () {
+        try {
+          await navigator.clipboard.writeText(payload);
+          btn.textContent = "Copied to clipboard!";
+          btn.style.background = "#059669";
+          copyCount += 1;
+          sendMessage("streamlit:setComponentValue", { value: copyCount });
+          setTimeout(function () {
+            btn.textContent = "Copy summary for provider";
+            btn.style.background = "#1D4ED8";
+          }, 2200);
+        } catch (err) {
+          btn.textContent = "Select text below to copy";
+          btn.style.background = "#475569";
+        }
+      });
+
+      sendMessage("streamlit:componentReady", { apiVersion: 1 });
+      sendMessage("streamlit:setFrameHeight", { height: 52 });
+    </script>
+  </body>
+</html>

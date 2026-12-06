@@ -186,13 +186,13 @@ def _check_upstash_redis(ip_hash: str, daily_cap: int) -> Optional[RateLimitDeci
         return None
 
 
-def check_rate_limit(session_state: dict) -> RateLimitDecision:
+def check_rate_limit(session_state: dict, *, ignore_cooldown: bool = False) -> RateLimitDecision:
     """Enforce session throttling, optional Upstash Redis cap, and global process limits."""
     now = time.time()
     last_ts = float(session_state.get("last_request_ts", 0.0))
     req_count = int(session_state.get("request_count", 0))
 
-    if last_ts and (now - last_ts) < SESSION_COOLDOWN_SECONDS:
+    if not ignore_cooldown and last_ts and (now - last_ts) < SESSION_COOLDOWN_SECONDS:
         return RateLimitDecision(
             allowed=False,
             reason="Please wait a couple of seconds before submitting another request.",

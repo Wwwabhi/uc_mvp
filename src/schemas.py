@@ -73,6 +73,23 @@ class QuoteChecklist(BaseModel):
     )
 
 
+class FollowUpOption(BaseModel):
+    """Plain-language clickable option for a follow-up question."""
+
+    label: str = Field(..., min_length=1, max_length=60)
+    hint: Optional[str] = Field(default=None, max_length=120)
+
+
+PLAIN_LANGUAGE_SOUND_OPTIONS: tuple[FollowUpOption, ...] = (
+    FollowUpOption(label="Rattle", hint="like loose pebbles in a tin"),
+    FollowUpOption(label="Hum", hint="a steady drone"),
+    FollowUpOption(label="Hiss", hint="like air escaping"),
+    FollowUpOption(label="Gurgle", hint="like water bubbling"),
+    FollowUpOption(label="Grinding", hint="like metal scraping"),
+    FollowUpOption(label="I can't tell", hint=None),
+)
+
+
 class NeedCard(BaseModel):
     """Structured Need Card rendered to the customer."""
 
@@ -87,12 +104,15 @@ class NeedCard(BaseModel):
     safety_note: Optional[str] = Field(default=None, max_length=500)
     confidence: ConfidenceAssessment
     follow_up_question: Optional[str] = Field(default=None, max_length=240)
+    follow_up_options: list[FollowUpOption] = Field(default_factory=list, max_length=6)
 
-    # Client-side action metadata
+    # Client-side action flags & UI state metadata
     suggest_log_service: bool = False
     suggest_export_calendar: bool = False
     calendar_interval_days: Optional[int] = Field(default=None, ge=1, le=730)
     calendar_title: Optional[str] = Field(default=None, max_length=120)
+    declined_self_check: bool = False
+    self_check_failed: bool = False
 
     @field_validator("first_checks", "questions_to_ask", mode="before")
     @classmethod
@@ -211,6 +231,19 @@ TOOLS: list[dict[str, Any]] = [
                 "follow_up_question": {
                     "type": "string",
                     "description": "Omit unless input is too vague and allow_follow_up is true; max ONE short question.",
+                },
+                "follow_up_options": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "description": "Optional clickable choices when follow_up_question asks to clarify something like a sound.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string"},
+                            "hint": {"type": "string"},
+                        },
+                        "required": ["label"],
+                    },
                 },
             },
             "required": [

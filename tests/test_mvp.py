@@ -5,10 +5,16 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from src.calendar_export import build_ics_reminder
+from src.events import ALLOWED_EVENTS, log_event
 from src.guardrails import detect_urgent_hazard, validate_guardrails
-from src.llm_client import analyze_need, resolve_provider
+from src.llm_client import (
+    analyze_need,
+    build_professional_handoff,
+    resolve_provider,
+)
 from src.rate_limit import GlobalRateStore, check_rate_limit
 from src.schemas import (
+    PLAIN_LANGUAGE_SOUND_OPTIONS,
     Category,
     ConfidenceAssessment,
     ConfidenceLevel,
@@ -93,11 +99,15 @@ def test_guardrails_catch_prices_discounts_and_safety() -> None:
     assert detect_urgent_hazard(
         "There is water seeping down the damp bedroom wall behind the wardrobe from an upstairs pipe and it is now pooling right near a wall switch."
     )
-    assert detect_urgent_hazard("Water is dripping onto the geyser switch")
+    assert detect_urgent_hazard("water dripping from the AC onto the floor near the wall switch")
+    assert detect_urgent_hazard("I got an electric shock from the fridge")
+    assert detect_urgent_hazard("I got a shock when touching the metal casing")
+    assert detect_urgent_hazard("I was shocked by the washing machine")
     # False-positive regression checks
     assert not detect_urgent_hazard("My bathroom tap is dripping slowly")
-    assert not detect_urgent_hazard("My RO water purifier indicator light is blinking red and water flow is slow")
-    assert not detect_urgent_hazard("Water is still lukewarm even though I turned on the geyser switch 20 minutes ago")
+    assert not detect_urgent_hazard("RO water purifier light blinking")
+    assert not detect_urgent_hazard("geyser switch not working")
+    assert not detect_urgent_hazard("The repair quote was shocking")
     assert not detect_urgent_hazard("The amount of dust on my AC indoor filter is shocking")
 
     bad_card = NeedCard(
@@ -340,3 +350,187 @@ def test_gemini_and_groq_provider_adapters_and_switch(monkeypatch) -> None:
     assert groq_res.called_tools == ["export_calendar"]
     assert groq_res.calendar_payload is not None
     assert groq_res.calendar_payload["interval_days"] == 180
+
+
+def test_sound_followup_options_and_cant_tell_invariants() -> None:
+    q_resp = SimpleNamespace(
+        content=[
+            _tool_block(
+                "triage_need",
+                {
+                    "need_summary": "AC is making an unclear noise.",
+                    "category": "AC",
+                    "urgency": "soon",
+                    "verdict": "self_check_first",
+                    "first_checks": ["Check if the front grille is loose."],
+                    "questions_to_ask": [],
+                    "confidence": {
+                        "level": "low",
+                        "what_would_change": "Knowing what the noise sounds like.",
+                    },
+                    "follow_up_question": "What does the noise sound like?",
+                },
+            )
+        ]
+    )
+    client1 = _FakeAnthropicClient([q_resp])
+    res1 = analyze_need("My AC is making a noise", allow_follow_up=True, client=client1)
+    assert res1.card is not None
+    assert len(res1.card.follow_up_options) == 6
+    labels = [o.label for o in res1.card.follow_up_options]
+    assert labels == [o.label for o in PLAIN_LANGUAGE_SOUND_OPTIONS]
+
+    # Clicking "I can't tell" -> allow_follow_up=False, confidence low, provider_brief mentions unclear
+    final_resp = SimpleNamespace(
+        content=[
+            _tool_block(
+                "triage_need",
+                {
+                    "need_summary": "AC has an unidentified noise.",
+                    "category": "AC",
+                    "urgency": "soon",
+                    "verdict": "book_professional",
+                    "first_checks": [],
+                    "questions_to_ask": ["Can you inspect the indoor blower and compressor?"],
+                    "confidence": {
+                        "level": "medium",
+                        "what_would_change": "Hearing the sound on site.",
+                    },
+                },
+            ),
+            _tool_block(
+                "build_provider_brief",
+                {
+                    "what_is_wrong": "AC making noise",
+                    "since_when": "Today",
+                    "already_tried": "Nothing yet",
+                    "what_to_check": "Inspect fan and motor",
+                },
+            ),
+            _tool_block(
+                "quote_checklist",
+                {
+                    "visit_charge": "Confirm visit fee.",
+                    "labour": "Confirm labour.",
+                    "parts": "Confirm parts.",
+                    "warranty": "Confirm warranty.",
+                    "time_estimate": "Confirm time.",
+                    "scope_change_rule": "Confirm approval rule.",
+                },
+            ),
+        ]
+    )
+    client2 = _FakeAnthropicClient([final_resp])
+    res2 = analyze_need(
+        "My AC is making a noise",
+        allow_follow_up=False,
+        followup_context=("What does the noise sound like?", "I can't tell"),
+        client=client2,
+    )
+    assert res2.card is not None
+    assert res2.card.follow_up_question is None
+    assert res2.card.follow_up_options == []
+    assert res2.card.confidence.level == ConfidenceLevel.LOW
+    assert res2.card.provider_brief is not None
+    assert "unclear" in res2.card.provider_brief.lower()
+
+
+def test_not_comfortable_handoff_uses_only_brief_and_checklist_and_respects_hazards() -> None:
+    self_check_card = NeedCard(
+        need_summary="Tap aerator may be clogged.",
+        category=Category.PLUMBING,
+        urgency=Urgency.SOON,
+        verdict=Verdict.SELF_CHECK_FIRST,
+        first_checks=["Unscrew and rinse the aerator."],
+        questions_to_ask=["Can you inspect tap flow?"],
+        confidence=ConfidenceAssessment(
+            level=ConfidenceLevel.MEDIUM,
+            what_would_change="Whether flow improves after cleaning.",
+        ),
+    )
+    seen_tools: list[str] = []
+
+    class _InspectToolsAPI:
+        def create(self, **kwargs):
+            seen_tools.extend(t["name"] for t in kwargs.get("tools", []))
+            return SimpleNamespace(
+                content=[
+                    _tool_block(
+                        "build_provider_brief",
+                        {
+                            "what_is_wrong": "Low pressure in kitchen tap",
+                            "since_when": "Today",
+                            "already_tried": "Customer declined the self-check (not comfortable doing this).",
+                            "what_to_check": "Aerator and cartridge",
+                        },
+                    ),
+                    _tool_block(
+                        "quote_checklist",
+                        {
+                            "visit_charge": "Confirm visit charge.",
+                            "labour": "Confirm labour.",
+                            "parts": "Confirm parts.",
+                            "warranty": "Confirm warranty.",
+                            "time_estimate": "Confirm duration.",
+                            "scope_change_rule": "Confirm approval before extra work.",
+                        },
+                    ),
+                ]
+            )
+
+    fake_client = SimpleNamespace(messages=_InspectToolsAPI())
+    handoff = build_professional_handoff(
+        "Kitchen tap has low pressure",
+        self_check_card,
+        reason_note="Customer declined the self-check (not comfortable doing this).",
+        declined_self_check=True,
+        client=fake_client,
+    )
+    assert set(seen_tools) == {"build_provider_brief", "quote_checklist"}
+    assert "triage_need" not in seen_tools
+    assert handoff.card is not None
+    assert handoff.card.verdict == Verdict.BOOK_PROFESSIONAL
+    assert handoff.card.first_checks == []
+    assert handoff.card.provider_brief is not None
+    assert "declined the self-check" in handoff.card.provider_brief.lower()
+    assert handoff.card.quote_checklist is not None
+
+    # Hazard safety rules still apply if a hazard is present
+    hazard_handoff = build_professional_handoff(
+        "water dripping from the AC onto the floor near the wall switch",
+        self_check_card,
+        reason_note="Customer declined the self-check.",
+        declined_self_check=True,
+        client=fake_client,
+    )
+    assert hazard_handoff.card is not None
+    assert hazard_handoff.card.verdict == Verdict.URGENT_PROFESSIONAL
+    assert hazard_handoff.card.first_checks == []
+
+
+def test_price_and_discount_request_returns_plain_text_quote_guidance() -> None:
+    client = _FakeAnthropicClient([SimpleNamespace(content=[_text_block("We cannot quote prices.")])])
+    res = analyze_need("What is the cheapest price or discount for AC service?", client=client)
+    assert res.card is None
+    assert res.called_tools == []
+    assert res.plain_message is not None
+    lower = res.plain_message.lower()
+    assert "cannot quote prices" in lower
+    for term in ("visit charge", "labour", "parts", "warranty", "time estimate"):
+        assert term in lower
+
+
+def test_event_only_logging_allows_only_expected_events(caplog) -> None:
+    import logging
+
+    with caplog.at_level(logging.INFO, logger="need_card.events"):
+        for ev in sorted(ALLOWED_EVENTS):
+            log_event(ev)
+    assert len(caplog.records) == len(ALLOWED_EVENTS)
+    for rec in caplog.records:
+        assert rec.message.startswith("event=")
+    try:
+        log_event("user_input_leaked")
+        assert False, "Expected ValueError"
+    except ValueError:
+        pass

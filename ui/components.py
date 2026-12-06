@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import html
-import json
+from pathlib import Path
 from typing import Callable, Optional
 
 import streamlit as st
 import streamlit.components.v1 as components
 
 from src.calendar_export import build_ics_reminder
+from src.events import log_event
 from src.schemas import NeedCard, Verdict
 from src.storage import HomeLogEntry, entry_from_card
 from ui.styles import URGENCY_LABELS, VERDICT_STYLES
@@ -21,48 +22,21 @@ INTERVAL_OPTIONS: dict[str, int] = {
     "1 year (365 days)": 365,
 }
 
+_COPY_COMPONENT_DIR = Path(__file__).resolve().parent / "copy_button"
+_copy_button_component = components.declare_component(
+    "need_card_copy_button",
+    path=str(_COPY_COMPONENT_DIR),
+)
+
 
 def render_copy_button(text_to_copy: str, button_key: str) -> None:
-    """Render a large, mobile-friendly HTML/JS clipboard copy button."""
-    encoded = json.dumps(text_to_copy)
-    safe_id = html.escape(button_key)
-    components.html(
-        f"""
-        <div style="margin: 6px 0 2px 0;">
-          <button id="btn_{safe_id}" type="button" style="
-            width: 100%;
-            min-height: 44px;
-            background: #1D4ED8;
-            color: #FFFFFF;
-            border: none;
-            border-radius: 10px;
-            font-family: system-ui, -apple-system, sans-serif;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-          ">📋 Copy summary for provider</button>
-        </div>
-        <script>
-          const btn = document.getElementById("btn_{safe_id}");
-          const payload = {encoded};
-          btn.addEventListener("click", async () => {{
-            try {{
-              await navigator.clipboard.writeText(payload);
-              btn.textContent = "✓ Copied to clipboard!";
-              btn.style.background = "#059669";
-              setTimeout(() => {{
-                btn.textContent = "📋 Copy summary for provider";
-                btn.style.background = "#1D4ED8";
-              }}, 2200);
-            }} catch (err) {{
-              btn.textContent = "Select text below to copy";
-              btn.style.background = "#475569";
-            }}
-          }});
-        </script>
-        """,
-        height=56,
-    )
+    """Render a mobile-friendly clipboard copy button and log summary_copied once per copy."""
+    copy_count = _copy_button_component(text=text_to_copy, key=f"copy_cmp_{button_key}", default=0)
+    last_seen_key = f"_last_copy_count_{button_key}"
+    last_seen = int(st.session_state.get(last_seen_key, 0))
+    if isinstance(copy_count, int) and copy_count > last_seen:
+        st.session_state[last_seen_key] = copy_count
+        log_event("summary_copied")
 
 
 def _should_show_calendar(card: NeedCard) -> bool:
@@ -77,8 +51,10 @@ def render_need_card(
     card_id: str,
     already_saved: bool,
     on_save_log: Callable[[HomeLogEntry], None],
+    on_not_comfortable: Optional[Callable[[], None]] = None,
+    on_self_check_failed: Optional[Callable[[], None]] = None,
 ) -> None:
-    """Render a full Need Card with conditional sections and client-side actions."""
+    """Render a full Need Card with conditional sections, check-ins, and client-side actions."""
     badge = VERDICT_STYLES[card.verdict]
     urgency_text = URGENCY_LABELS[card.urgency]
     category_label = html.escape(card.category.value.title() if card.category.value != "AC" else "AC")
@@ -112,6 +88,38 @@ def render_need_card(
         st.markdown('<div class="nc-section-title">What to check first</div>', unsafe_allow_html=True)
         for idx, step in enumerate(card.first_checks, start=1):
             st.markdown(f"**{idx}.** {step}")
+
+        # Item 2: "I'm not comfortable doing this" under checks for self_check_first
+        if card.verdict == Verdict.SELF_CHECK_FIRST and on_not_comfortable is not None:
+            if st.button(
+                "I'm not comfortable doing this",
+                key=f"not_comfortable_{card_id}",
+                use_container_width=True,
+            ):
+                log_event("not_comfortable")
+                on_not_comfortable()
+                st.rerun()
+
+    # Item 3: "Did that fix it?" after a self_check_first card
+    fixed_state_key = f"self_check_outcome_{card_id}"
+    if card.verdict == Verdict.SELF_CHECK_FIRST:
+        st.markdown('<div class="nc-section-title">Did that fix it?</div>', unsafe_allow_html=True)
+        outcome = st.session_state.get(fixed_state_key)
+        if outcome == "fixed":
+            st.success("Glad that worked! Thanks for letting us know. You can save this to your home log below.")
+        else:
+            col_yes, col_no = st.columns(2)
+            with col_yes:
+                if st.button("Yes", key=f"fixed_yes_{card_id}", use_container_width=True):
+                    st.session_state[fixed_state_key] = "fixed"
+                    log_event("self_check_fixed")
+                    st.rerun()
+            with col_no:
+                if st.button("No", key=f"fixed_no_{card_id}", use_container_width=True):
+                    log_event("self_check_failed")
+                    if on_self_check_failed is not None:
+                        on_self_check_failed()
+                    st.rerun()
 
     if card.provider_brief:
         st.markdown('<div class="nc-section-title">Provider brief (paste-ready)</div>', unsafe_allow_html=True)
@@ -147,7 +155,7 @@ def render_need_card(
     st.markdown(
         f"""
         <div class="nc-confidence">
-          <strong>Confidence: {html.escape(card.confidence.level.value.title())}</strong> —
+          <strong>Confidence: {html.escape(card.confidence.level.value.title())}</strong> -
           {html.escape(card.confidence.what_would_change)}
         </div>
         """,
@@ -155,7 +163,12 @@ def render_need_card(
     )
 
     # Conditional action buttons: shown only when relevant
-    show_log_btn = card.verdict != Verdict.NO_SERVICE_NEEDED or card.suggest_log_service
+    fixed_confirmed = st.session_state.get(fixed_state_key) == "fixed"
+    show_log_btn = (
+        card.verdict != Verdict.NO_SERVICE_NEEDED
+        or card.suggest_log_service
+        or fixed_confirmed
+    )
     show_cal_btn = _should_show_calendar(card)
 
     if show_log_btn or show_cal_btn:
@@ -180,7 +193,7 @@ def render_need_card(
         if show_log_btn:
             with col1:
                 if already_saved:
-                    st.success("✓ Saved to home log")
+                    st.success("Saved to home log")
                 elif st.button("Save to my home log", key=f"save_log_{card_id}", use_container_width=True):
                     entry = entry_from_card(card, interval_days=chosen_days)
                     on_save_log(entry)
@@ -203,6 +216,25 @@ def render_need_card(
                     use_container_width=True,
                 )
 
+    # Item 3: "Was this helpful?" on every card
+    helpful_key = f"helpful_vote_{card_id}"
+    st.markdown('<div class="nc-section-title">Was this helpful?</div>', unsafe_allow_html=True)
+    vote = st.session_state.get(helpful_key)
+    if vote is not None:
+        st.caption("Thanks for your feedback!")
+    else:
+        col_h1, col_h2 = st.columns(2)
+        with col_h1:
+            if st.button("Helpful", key=f"helpful_yes_{card_id}", use_container_width=True):
+                st.session_state[helpful_key] = "yes"
+                log_event("helpful_yes")
+                st.rerun()
+        with col_h2:
+            if st.button("Not helpful", key=f"helpful_no_{card_id}", use_container_width=True):
+                st.session_state[helpful_key] = "no"
+                log_event("helpful_no")
+                st.rerun()
+
 
 def render_home_log(entries: list[HomeLogEntry], on_reset: Callable[[], None]) -> None:
     """Render the browser-local home job log with a reset button."""
@@ -213,7 +245,7 @@ def render_home_log(entries: list[HomeLogEntry], on_reset: Callable[[], None]) -
         for entry in entries:
             due_part = f" · Next due: {entry.next_due_date}" if entry.next_due_date else ""
             st.markdown(
-                f"- **{entry.saved_at}** · `{entry.category}` — {entry.summary}{due_part}"
+                f"- **{entry.saved_at}** · `{entry.category}` - {entry.summary}{due_part}"
             )
         if st.button("Reset home log", key="reset_home_log_btn"):
             on_reset()

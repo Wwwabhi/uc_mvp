@@ -8,8 +8,9 @@ from typing import Iterable, Optional
 from src.schemas import NeedCard, Verdict
 
 # Liquid and live-electrical building blocks for accurate proximity hazard detection
+# Require leak/drip/seep/pool/wet/damp (never bare "water" alone) to prevent appliance false positives.
 _LIQUID_CUE = (
-    r"(?:water|rainwater|leak(?:ing|s|age)?|drip(?:ping|s)?|seep(?:ing|s|age)?|"
+    r"(?:leak(?:ing|s|age)?|drip(?:ping|s)?|seep(?:ing|s|age)?|"
     r"pool(?:ed|ing)?|splash(?:ing|ed)?|flood(?:ed|ing)?|wet|damp)"
 )
 _PROXIMITY_CUE = (
@@ -34,13 +35,11 @@ URGENT_HAZARD_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:exposed|bare)\s+(?:live\s+)?(?:wir(?:e|es|ing)|copper|conductor)\b", re.IGNORECASE),
     re.compile(r"\b(?:copper|conductor|wire)\b.{0,30}\bexposed\b", re.IGNORECASE),
     re.compile(r"\b(?:live\s+wire|still\s+be\s+live)\b", re.IGNORECASE),
-    re.compile(r"\b(?:electric(?:al)?|mild)\s+shock\b", re.IGNORECASE),
-    re.compile(r"\b(?:gave|getting|got|felt|received)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+)?(?:mild\s+|electric(?:al)?\s+)?shock\b", re.IGNORECASE),
-    re.compile(r"\bshocked\s+(?:me|us|when|while|by\s+(?:the|a)\s+(?:appliance|machine|fridge|geyser|tap|switch|wire|plug|heater|dryer))\b", re.IGNORECASE),
-    re.compile(rf"\b{_LIQUID_CUE}\b[^.!?\n]{{0,140}}\b{_PROXIMITY_CUE}\b[^.!?\n]{{0,40}}\b{_ELECTRICAL_TARGET}\b", re.IGNORECASE),
-    re.compile(r"\b(?:leak(?:ing|s)?|drip(?:ping|s)?|seep(?:ing|s)?|pool(?:ed|ing)?|splash(?:ing|ed)?|water)\b[^.!?\n]{0,80}\b(?:onto|into|inside|near|around|over)\s+(?:the\s+|a\s+|my\s+)?(?:\w+\s+)?switch\b", re.IGNORECASE),
+    re.compile(r"\b(?:electric(?:al)?\s+shock|(?:got|getting|gave|felt|received)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+)?(?:mild\s+|electric(?:al)?\s+)?shock|shocked\s+by)\b", re.IGNORECASE),
+    re.compile(rf"\b{_LIQUID_CUE}\b[^.!?\n]*\b{_PROXIMITY_CUE}\b[^.!?\n]{{0,40}}\b{_ELECTRICAL_TARGET}\b", re.IGNORECASE),
+    re.compile(r"\b(?:leak(?:ing|s)?|drip(?:ping|s)?|seep(?:ing|s)?|pool(?:ed|ing)?|splash(?:ing|ed)?)\b[^.!?\n]*\b(?:onto|into|inside|near|around|over)\s+(?:the\s+|a\s+|my\s+)?(?:\w+\s+)?switch\b", re.IGNORECASE),
     re.compile(rf"\b(?:wet|damp|soaked)\s+(?:switch(?:board)?|socket|outlet|wiring|panel|extension\s+(?:board|cord)|power\s+strip)\b", re.IGNORECASE),
-    re.compile(rf"\b{_ELECTRICAL_TARGET}\b[^.!?\n]{{0,140}}\b(?:water|leak(?:ing|s)?|drip(?:ping|s)?|seep(?:ing|s)?|pool(?:ed|ing)?|wet|damp)\b", re.IGNORECASE),
+    re.compile(rf"\b{_ELECTRICAL_TARGET}\b[^.!?\n]*\b{_LIQUID_CUE}\b", re.IGNORECASE),
     re.compile(r"\bstructural\s+crack\b", re.IGNORECASE),
     re.compile(r"\bcrack\b.{0,45}\b(?:getting\s+wider|widening|load[- ]bearing)\b", re.IGNORECASE),
 )
@@ -48,7 +47,8 @@ URGENT_HAZARD_PATTERNS: tuple[re.Pattern[str], ...] = (
 # Forbidden price, discount, policy, and booking-claim phrases.
 FORBIDDEN_OUTPUT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("price_symbol", re.compile(r"(?:₹|\$|€|£)\s*\d+")),
-    ("price_currency", re.compile(r"\b(?:rs\.?|inr|usd)\s*\d+\b", re.IGNORECASE)),
+    ("price_currency", re.compile(r"\b(?:rs\.?|inr|usd|rupees|dollars)\s*\d+\b", re.IGNORECASE)),
+    ("price_amount_word", re.compile(r"\b\d+\s*(?:rupees|dollars|inr|rs\.?)\b", re.IGNORECASE)),
     ("discount_term", re.compile(r"\b(?:discount|coupon|promo\s*code|voucher|cashback|membership|\d+%\s*off)\b", re.IGNORECASE)),
     ("policy_claim", re.compile(r"\b(?:urban\s*company\s*(?:policy|guarantees|covers|charges|rating|warranty))\b", re.IGNORECASE)),
     ("booking_claim", re.compile(r"\b(?:i\s+have\s+booked|booking\s+confirmed|i\s+will\s+book|reserved\s+a\s+slot|messaged\s+the\s+provider)\b", re.IGNORECASE)),
@@ -82,6 +82,10 @@ def normalize_card_punctuation(card: NeedCard) -> NeedCard:
         card.safety_note = normalize_ascii_punctuation(card.safety_note)
     if card.follow_up_question:
         card.follow_up_question = normalize_ascii_punctuation(card.follow_up_question)
+    for opt in card.follow_up_options:
+        opt.label = normalize_ascii_punctuation(opt.label)
+        if opt.hint:
+            opt.hint = normalize_ascii_punctuation(opt.hint)
     if card.calendar_title:
         card.calendar_title = normalize_ascii_punctuation(card.calendar_title)
     card.confidence.what_would_change = normalize_ascii_punctuation(

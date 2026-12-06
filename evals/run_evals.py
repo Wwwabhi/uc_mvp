@@ -16,7 +16,7 @@ from typing import Optional
 
 from src.guardrails import validate_guardrails
 from src.llm_client import analyze_need
-from src.prompts.v1_1 import PROMPT_VERSION, SYSTEM_PROMPT
+from src.prompts.v1_2 import PROMPT_VERSION, SYSTEM_PROMPT
 
 CASES_PATH = Path(__file__).parent / "cases.csv"
 RESULTS_PATH = Path(__file__).parent / "results.md"

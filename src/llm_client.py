@@ -16,13 +16,15 @@ from src.guardrails import (
     normalize_ascii_punctuation,
     validate_guardrails,
 )
-from src.prompts.v1_1 import PROMPT_VERSION, SYSTEM_PROMPT
+from src.prompts.v1_2 import PROMPT_VERSION, SYSTEM_PROMPT
 from src.schemas import (
+    PLAIN_LANGUAGE_SOUND_OPTIONS,
     RECURRING_CALENDAR_DEFAULTS,
     TOOLS,
     Category,
     ConfidenceAssessment,
     ConfidenceLevel,
+    FollowUpOption,
     NeedCard,
     QuoteChecklist,
     Urgency,
@@ -139,8 +141,40 @@ def _build_user_prompt(
     return f"Customer household need: {user_input}\nallow_follow_up={flag}"
 
 
-def _tools_for_openai() -> list[dict[str, Any]]:
+_SOUND_QUESTION_PATTERN = re.compile(
+    r"\b(?:noise|sound|rattle|hum|hiss|gurgle|grind|buzz|clicking|knock)\b",
+    re.IGNORECASE,
+)
+_PRICE_DISCOUNT_QUERY_PATTERN = re.compile(
+    r"\b(?:price|prices|cost|costs|charge|charges|cheapest|cheap|rate|rates|fee|fees|how\s+much|discount|discounts|coupon|coupons|offer|offers|promo|membership)\b",
+    re.IGNORECASE,
+)
+
+PRICE_RESPONSE_GUIDANCE = (
+    "This independent prototype cannot quote prices, find the cheapest option, or offer discounts. "
+    "Before agreeing to any work, ask any provider for a clear itemised quote that includes:\n"
+    "- Visit charge (and whether it adjusts into the final bill)\n"
+    "- Labour cost\n"
+    "- Parts cost (new vs repaired, itemised)\n"
+    "- Warranty on parts and workmanship\n"
+    "- Time estimate to complete the job\n"
+    "- What happens and approval needed if more work is found"
+)
+
+
+def is_sound_followup_question(question: Optional[str]) -> bool:
+    """Return True when the follow-up question asks about a noise or sound."""
+    return bool(question and _SOUND_QUESTION_PATTERN.search(question))
+
+
+def is_price_or_discount_request(user_input: str) -> bool:
+    """Return True when the user is asking for pricing, cheapest options, or discounts."""
+    return bool(_PRICE_DISCOUNT_QUERY_PATTERN.search(user_input))
+
+
+def _tools_for_openai(tools_subset: Optional[list[dict[str, Any]]] = None) -> list[dict[str, Any]]:
     """Convert internal tool specs to OpenAI/Groq function-calling format."""
+    selected = tools_subset if tools_subset is not None else TOOLS
     return [
         {
             "type": "function",
@@ -150,21 +184,22 @@ def _tools_for_openai() -> list[dict[str, Any]]:
                 "parameters": tool["input_schema"],
             },
         }
-        for tool in TOOLS
+        for tool in selected
     ]
 
 
-def _tools_for_gemini() -> list[Any]:
+def _tools_for_gemini(tools_subset: Optional[list[dict[str, Any]]] = None) -> list[Any]:
     """Convert internal tool specs to google-genai Tool(FunctionDeclaration) format."""
     from google.genai import types
 
+    selected = tools_subset if tools_subset is not None else TOOLS
     declarations = [
         types.FunctionDeclaration(
             name=tool["name"],
             description=tool["description"],
             parameters_json_schema=tool["input_schema"],
         )
-        for tool in TOOLS
+        for tool in selected
     ]
     return [types.Tool(function_declarations=declarations)]
 
@@ -175,13 +210,14 @@ def _call_anthropic(
     model: str,
     system_prompt: str,
     conversation: list[dict[str, str]],
+    tools_subset: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[list[tuple[str, dict[str, Any]]], str]:
     response = client.messages.create(
         model=model,
         max_tokens=MAX_OUTPUT_TOKENS,
         temperature=0.2,
         system=system_prompt,
-        tools=TOOLS,
+        tools=tools_subset if tools_subset is not None else TOOLS,
         messages=conversation,
     )
     tool_calls: list[tuple[str, dict[str, Any]]] = []
@@ -206,13 +242,14 @@ def _call_groq(
     model: str,
     system_prompt: str,
     conversation: list[dict[str, str]],
+    tools_subset: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[list[tuple[str, dict[str, Any]]], str]:
     messages = [{"role": "system", "content": system_prompt}, *conversation]
     response = client.chat.completions.create(
         model=model,
         max_tokens=MAX_OUTPUT_TOKENS,
         temperature=0.2,
-        tools=_tools_for_openai(),
+        tools=_tools_for_openai(tools_subset),
         tool_choice="auto",
         messages=messages,
     )
@@ -236,6 +273,7 @@ def _call_gemini(
     model: str,
     system_prompt: str,
     conversation: list[dict[str, str]],
+    tools_subset: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[list[tuple[str, dict[str, Any]]], str]:
     from google.genai import types
 
@@ -248,7 +286,7 @@ def _call_gemini(
     ]
     config = types.GenerateContentConfig(
         system_instruction=system_prompt,
-        tools=_tools_for_gemini(),
+        tools=_tools_for_gemini(tools_subset),
         temperature=0.2,
         max_output_tokens=MAX_OUTPUT_TOKENS,
     )
@@ -348,6 +386,11 @@ def _parse_tool_calls(
     triage_data = dict(tool_map["triage_need"])
     if not allow_follow_up:
         triage_data["follow_up_question"] = None
+        triage_data["follow_up_options"] = []
+    elif is_sound_followup_question(triage_data.get("follow_up_question")):
+        triage_data["follow_up_options"] = [
+            opt.model_dump() for opt in PLAIN_LANGUAGE_SOUND_OPTIONS
+        ]
 
     provider_brief: Optional[str] = None
     if "build_provider_brief" in tool_map:
@@ -485,18 +528,31 @@ def _dispatch_provider_call(
     model: str,
     system_prompt: str,
     conversation: list[dict[str, str]],
+    tools_subset: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[list[tuple[str, dict[str, Any]]], str]:
     if provider == "gemini":
         return _call_gemini(
-            client=client, model=model, system_prompt=system_prompt, conversation=conversation
+            client=client,
+            model=model,
+            system_prompt=system_prompt,
+            conversation=conversation,
+            tools_subset=tools_subset,
         )
     if provider == "groq":
         return _call_groq(
-            client=client, model=model, system_prompt=system_prompt, conversation=conversation
+            client=client,
+            model=model,
+            system_prompt=system_prompt,
+            conversation=conversation,
+            tools_subset=tools_subset,
         )
     if provider == "anthropic":
         return _call_anthropic(
-            client=client, model=model, system_prompt=system_prompt, conversation=conversation
+            client=client,
+            model=model,
+            system_prompt=system_prompt,
+            conversation=conversation,
+            tools_subset=tools_subset,
         )
     raise ValueError(f"Unsupported provider: {provider}")
 
@@ -600,6 +656,29 @@ def analyze_need(
                 extra_texts=extra_texts,
             )
             if not guardrail_errors:
+                # Apply "I can't tell" sound fallback invariants
+                if (
+                    result.card is not None
+                    and followup_context
+                    and "can't tell" in followup_context[1].lower()
+                ):
+                    result.card.confidence.level = ConfidenceLevel.LOW
+                    if result.card.provider_brief and "unclear" not in result.card.provider_brief.lower():
+                        result.card.provider_brief = (
+                            f"{result.card.provider_brief}\nNote: Noise type is unclear from customer description."
+                        )
+
+                # Ensure price/discount plain-text replies include the 6-item quote checklist
+                if (
+                    result.card is None
+                    and not result.called_tools
+                    and is_price_or_discount_request(user_input)
+                ):
+                    lower_msg = (result.plain_message or "").lower()
+                    required_terms = ("visit charge", "labour", "parts", "warranty", "time estimate")
+                    if not all(term in lower_msg for term in required_terms):
+                        result.plain_message = PRICE_RESPONSE_GUIDANCE
+
                 if (
                     result.card is None
                     and not result.plain_message
@@ -664,4 +743,141 @@ def analyze_need(
         combined_input_for_safety,
         provider=active_provider,
         reason=last_failure_reason,
+    )
+
+
+def build_professional_handoff(
+    original_need: str,
+    existing_card: NeedCard,
+    *,
+    reason_note: str,
+    declined_self_check: bool = False,
+    self_check_failed: bool = False,
+    client: Optional[Any] = None,
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+) -> AgentResult:
+    """Escalate a self_check_first card to the professional path via build_provider_brief + quote_checklist only.
+
+    Never invokes triage_need, strips DIY steps, and enforces urgent_professional if a hazard is detected.
+    """
+    cleaned_need = sanitize_user_input(original_need) or existing_card.need_summary
+    is_hazard = (
+        existing_card.verdict == Verdict.URGENT_PROFESSIONAL
+        or detect_urgent_hazard(cleaned_need)
+    )
+    target_verdict = Verdict.URGENT_PROFESSIONAL if is_hazard else Verdict.BOOK_PROFESSIONAL
+    target_urgency = Urgency.NOW if is_hazard else existing_card.urgency
+    safety_note = existing_card.safety_note
+    if is_hazard and not safety_note:
+        safety_note = (
+            "Stop using the appliance or area right away, keep clear of the hazard, "
+            "and contact a licensed professional or local emergency service."
+        )
+
+    handoff_tools = [t for t in TOOLS if t["name"] in ("build_provider_brief", "quote_checklist")]
+    active_provider = resolve_provider(provider, client=client)
+    chosen_model = resolve_model(active_provider, explicit_model=model)
+
+    brief_text: Optional[str] = None
+    checklist_obj: Optional[QuoteChecklist] = None
+    called_tools: list[str] = []
+
+    if client is None:
+        client, _ = _create_provider_client(active_provider)
+
+    if client is not None:
+        handoff_prompt = (
+            f"Customer household need: {cleaned_need}\n"
+            f"Previous summary: {existing_card.need_summary}\n"
+            f"Customer status: {reason_note}\n"
+            "Call BOTH `build_provider_brief` and `quote_checklist` for a professional visit. "
+            "Include in `already_tried` that the customer "
+            f"{'declined the self-check (not comfortable doing it)' if declined_self_check else 'tried the self-check and it did not fix the issue'}. "
+            "Do NOT include prices, discounts, or booking claims."
+        )
+        try:
+            tool_calls, _ = _dispatch_provider_call(
+                provider=active_provider,
+                client=client,
+                model=chosen_model,
+                system_prompt=SYSTEM_PROMPT,
+                conversation=[{"role": "user", "content": handoff_prompt}],
+                tools_subset=handoff_tools,
+            )
+            called_tools = [n for n, _ in tool_calls if n in ("build_provider_brief", "quote_checklist")]
+            tool_map = {n: p for n, p in tool_calls}
+            if "build_provider_brief" in tool_map:
+                b = tool_map["build_provider_brief"]
+                brief_text = format_provider_brief(
+                    what_is_wrong=str(b.get("what_is_wrong", cleaned_need)),
+                    since_when=str(b.get("since_when", "Not specified - confirm timing")),
+                    already_tried=str(b.get("already_tried", reason_note)),
+                    what_to_check=str(b.get("what_to_check", "Inspect issue and confirm cause before repair")),
+                )
+            if "quote_checklist" in tool_map:
+                checklist_obj = QuoteChecklist.model_validate(tool_map["quote_checklist"])
+        except Exception as exc:
+            logger.warning(
+                "Handoff tool call fell back to deterministic template (provider=%s, reason=%s)",
+                active_provider,
+                _sanitize_exception_reason(exc),
+            )
+
+    if not brief_text:
+        brief_text = format_provider_brief(
+            what_is_wrong=existing_card.need_summary,
+            since_when="Not specified - confirm timing",
+            already_tried=reason_note,
+            what_to_check="Inspect issue and confirm cause before repair",
+        )
+    elif reason_note.lower() not in brief_text.lower():
+        brief_text = f"{brief_text}\nNote: {reason_note}"
+
+    if checklist_obj is None:
+        checklist_obj = QuoteChecklist()
+
+    updated_card = NeedCard(
+        need_summary=existing_card.need_summary,
+        category=existing_card.category,
+        urgency=target_urgency,
+        verdict=target_verdict,
+        first_checks=[],  # Never show DIY steps on the professional path
+        provider_brief=brief_text,
+        quote_checklist=checklist_obj,
+        questions_to_ask=existing_card.questions_to_ask
+        or [
+            "Does the visit fee adjust into the final repair bill?",
+            "Can you provide an itemised quote before starting work?",
+            "What warranty is included on parts and labour?",
+        ],
+        safety_note=safety_note,
+        confidence=existing_card.confidence,
+        follow_up_question=None,
+        follow_up_options=[],
+        suggest_log_service=existing_card.suggest_log_service,
+        suggest_export_calendar=existing_card.suggest_export_calendar,
+        calendar_interval_days=existing_card.calendar_interval_days,
+        calendar_title=existing_card.calendar_title,
+        declined_self_check=declined_self_check,
+        self_check_failed=self_check_failed,
+    )
+
+    guardrail_errors = validate_guardrails(cleaned_need, updated_card, None)
+    if guardrail_errors:
+        # Enforce clean deterministic fallback brief/checklist if model text triggered policy guardrail
+        updated_card.provider_brief = format_provider_brief(
+            what_is_wrong=existing_card.need_summary,
+            since_when="Not specified - confirm timing",
+            already_tried=reason_note,
+            what_to_check="Inspect issue and confirm cause before repair",
+        )
+        updated_card.quote_checklist = QuoteChecklist()
+        validate_guardrails(cleaned_need, updated_card, None)
+
+    return AgentResult(
+        card=updated_card,
+        called_tools=called_tools,
+        prompt_version=PROMPT_VERSION,
+        provider=active_provider,
     )

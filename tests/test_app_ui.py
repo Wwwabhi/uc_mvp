@@ -1,4 +1,4 @@
-"""Streamlit AppTest verification for app.py rendering and mocked user flow."""
+"""Streamlit AppTest verification for app.py rendering, sound buttons, handoff, and feedback."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.llm_client import AgentResult
 from src.schemas import (
+    PLAIN_LANGUAGE_SOUND_OPTIONS,
     Category,
     ConfidenceAssessment,
     ConfidenceLevel,
@@ -49,22 +50,90 @@ def _mock_ac_result() -> AgentResult:
     )
 
 
+def _mock_sound_followup_result() -> AgentResult:
+    return AgentResult(
+        card=NeedCard(
+            need_summary="AC noise needs clarification.",
+            category=Category.AC,
+            urgency=Urgency.SOON,
+            verdict=Verdict.SELF_CHECK_FIRST,
+            first_checks=["Check if the front panel is loose."],
+            questions_to_ask=[],
+            confidence=ConfidenceAssessment(
+                level=ConfidenceLevel.LOW,
+                what_would_change="Type of sound.",
+            ),
+            follow_up_question="What does the noise sound like?",
+            follow_up_options=list(PLAIN_LANGUAGE_SOUND_OPTIONS),
+        ),
+        called_tools=["triage_need"],
+    )
+
+
+def _mock_self_check_result() -> AgentResult:
+    return AgentResult(
+        card=NeedCard(
+            need_summary="Tap aerator may be blocked with mineral scale.",
+            category=Category.PLUMBING,
+            urgency=Urgency.SOON,
+            verdict=Verdict.SELF_CHECK_FIRST,
+            first_checks=["Unscrew the tap aerator and rinse the mesh under water."],
+            questions_to_ask=["Can you clear or replace the aerator?"],
+            confidence=ConfidenceAssessment(
+                level=ConfidenceLevel.HIGH,
+                what_would_change="Whether water flow returns after rinsing.",
+            ),
+        ),
+        called_tools=["triage_need"],
+    )
+
+
 def test_app_initial_render_shows_chips_and_disclaimer() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=15)
     at.run()
     assert not at.exception
-    assert len(at.button) >= 3  # 3 example chips
+    assert len(at.button) >= 3
     markdown_text = "\n".join(el.value for el in at.markdown)
     assert "Independent prototype. Not affiliated with Urban Company." in markdown_text
 
 
-def test_app_example_chip_flow_renders_need_card() -> None:
+def test_app_example_chip_flow_renders_need_card_and_helpful_buttons() -> None:
     with patch("src.llm_client.analyze_need", return_value=_mock_ac_result()):
         at = AppTest.from_file(APP_PATH, default_timeout=15)
         at.run()
-        # Click the first chip ("AC noise")
         at.button[0].click().run()
         assert not at.exception
         markdown_text = "\n".join(el.value for el in at.markdown)
         assert "Book a professional" in markdown_text
         assert "AC may have a dusty filter" in markdown_text
+        button_labels = [b.label for b in at.button]
+        assert "Helpful" in button_labels
+        assert "Not helpful" in button_labels
+
+
+def test_app_sound_buttons_and_not_comfortable_handoff() -> None:
+    with (
+        patch("src.llm_client.analyze_need", side_effect=[_mock_sound_followup_result(), _mock_self_check_result()]),
+        patch("src.llm_client.build_professional_handoff", return_value=_mock_ac_result()),
+    ):
+        at = AppTest.from_file(APP_PATH, default_timeout=15)
+        at.run()
+        at.button[0].click().run()
+        assert not at.exception
+        labels = [b.label for b in at.button]
+        assert "Rattle (like loose pebbles in a tin)" in labels
+        assert "I can't tell" in labels
+
+        cant_tell_btn = next(b for b in at.button if b.label == "I can't tell")
+        cant_tell_btn.click().run()
+        assert not at.exception
+        labels_after = [b.label for b in at.button]
+        assert "I'm not comfortable doing this" in labels_after
+        assert "Yes" in labels_after
+        assert "No" in labels_after
+
+        not_comfort_btn = next(b for b in at.button if b.label == "I'm not comfortable doing this")
+        not_comfort_btn.click().run()
+        assert not at.exception
+        markdown_text = "\n".join(el.value for el in at.markdown)
+        assert "Book a professional" in markdown_text
