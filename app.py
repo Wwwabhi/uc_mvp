@@ -148,9 +148,17 @@ def main() -> None:
     log_bridge = BrowserLogBridge()
     log_entries = log_bridge.load(st.session_state)
 
-    st.markdown('<h1 class="nc-header-title">Need Card</h1>', unsafe_allow_html=True)
     st.markdown(
-        '<p class="nc-header-sub">Describe what needs fixing at home. Get honest next steps before you book.</p>',
+        """
+        <div class="nc-statusbar">
+          <span>Home Triage</span>
+          <span>Need Card MVP</span>
+        </div>
+        <div class="nc-appbar">
+          <h1 class="nc-header-title">Need Card</h1>
+          <p class="nc-header-sub">Describe what needs fixing at home. Get honest next steps before you book.</p>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 

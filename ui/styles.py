@@ -1,4 +1,4 @@
-"""Mobile-first CSS and accessible verdict metadata for Need Card."""
+"""Mobile-first CSS with a phone-frame container on desktop and accessible verdict metadata."""
 
 from __future__ import annotations
 
@@ -62,59 +62,141 @@ GLOBAL_CSS = """
     height: 0;
   }
 
+  /* Studio backdrop outside the phone frame on desktop */
+  [data-testid="stAppViewContainer"] {
+    background: radial-gradient(circle at top, #E2E8F0 0%, #CBD5E1 100%) !important;
+  }
+
+  /* Phone-like container wrapping the entire Streamlit app */
   .block-container {
-    max-width: 680px !important;
-    padding-top: 1.5rem !important;
-    padding-bottom: 3rem !important;
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
+    position: relative;
+    max-width: 412px !important;
+    min-height: 780px;
+    margin: 1.4rem auto 2rem auto !important;
+    background: #F8FAFC !important;
+    border: 11px solid #0F172A !important;
+    border-radius: 44px !important;
+    box-shadow: 0 28px 65px -12px rgba(15, 23, 42, 0.38), 0 0 0 2px #334155 !important;
+    padding: 2.8rem 1rem 2.4rem 1rem !important;
+    overflow-x: hidden;
+  }
+
+  /* Phone speaker / Dynamic Island pill */
+  .block-container::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 108px;
+    height: 24px;
+    background: #0F172A;
+    border-radius: 999px;
+    z-index: 10;
+  }
+
+  /* Phone home gesture bar */
+  .block-container::after {
+    content: "";
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 118px;
+    height: 4px;
+    background: #94A3B8;
+    border-radius: 999px;
+    opacity: 0.7;
+  }
+
+  /* Edge-to-edge native fit on actual phones */
+  @media (max-width: 539px) {
+    [data-testid="stAppViewContainer"] {
+      background: #F8FAFC !important;
+    }
+    .block-container {
+      max-width: 100% !important;
+      min-height: 100vh;
+      margin: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 1.1rem 0.9rem 2.2rem 0.9rem !important;
+    }
+    .block-container::before,
+    .block-container::after {
+      display: none !important;
+    }
   }
 
   .stButton > button, .stDownloadButton > button {
     min-height: 44px;
-    border-radius: 10px;
+    border-radius: 12px;
     font-weight: 600;
+    font-size: 0.88rem;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .nc-statusbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 0.65rem;
+    padding: 0 0.15rem;
+  }
+
+  .nc-appbar {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 0.85rem 0.95rem;
+    margin-bottom: 0.85rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
   .nc-header-title {
-    font-size: 1.85rem;
+    font-size: 1.45rem;
     font-weight: 800;
     color: #0F172A;
-    margin: 0 0 0.25rem 0;
+    margin: 0 0 0.2rem 0;
     line-height: 1.2;
   }
 
   .nc-header-sub {
-    font-size: 0.98rem;
+    font-size: 0.88rem;
     color: #475569;
-    margin: 0 0 1.25rem 0;
+    margin: 0;
+    line-height: 1.38;
   }
 
   .nc-card {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 14px;
-    padding: 1.15rem 1.2rem;
-    margin-top: 1rem;
+    border-radius: 16px;
+    padding: 1rem 1.05rem;
+    margin-top: 0.85rem;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
   }
 
   .nc-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.35rem 0.75rem;
+    gap: 0.4rem;
+    padding: 0.35rem 0.72rem;
     border-radius: 999px;
-    font-size: 0.92rem;
+    font-size: 0.86rem;
     font-weight: 700;
-    margin-bottom: 0.65rem;
+    margin-bottom: 0.6rem;
   }
 
   .nc-meta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-bottom: 0.75rem;
+    gap: 0.4rem;
+    margin-bottom: 0.65rem;
   }
 
   .nc-chip {
@@ -122,72 +204,72 @@ GLOBAL_CSS = """
     color: #334155;
     border: 1px solid #CBD5E1;
     border-radius: 999px;
-    padding: 0.18rem 0.6rem;
-    font-size: 0.8rem;
+    padding: 0.16rem 0.55rem;
+    font-size: 0.76rem;
     font-weight: 600;
   }
 
   .nc-summary {
-    font-size: 1.06rem;
+    font-size: 0.98rem;
     font-weight: 600;
     color: #0F172A;
-    line-height: 1.45;
-    margin: 0.2rem 0 0 0;
+    line-height: 1.42;
+    margin: 0.15rem 0 0 0;
   }
 
   .nc-safety {
     background: #FEF2F2;
     border-left: 4px solid #DC2626;
     color: #7F1D1D;
-    padding: 0.75rem 0.9rem;
+    padding: 0.7rem 0.85rem;
     border-radius: 8px;
-    margin-top: 0.85rem;
-    font-size: 0.94rem;
-    line-height: 1.45;
+    margin-top: 0.8rem;
+    font-size: 0.88rem;
+    line-height: 1.42;
   }
 
   .nc-section-title {
-    font-size: 0.88rem;
+    font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: #475569;
     font-weight: 700;
-    margin: 1rem 0 0.4rem 0;
+    margin: 0.95rem 0 0.35rem 0;
   }
 
   .nc-brief-box {
     background: #F8FAFC;
     border: 1px solid #CBD5E1;
     border-radius: 10px;
-    padding: 0.8rem 0.9rem;
+    padding: 0.75rem 0.85rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.86rem;
+    font-size: 0.82rem;
     color: #0F172A;
     white-space: pre-wrap;
-    line-height: 1.5;
+    line-height: 1.48;
   }
 
   .nc-confidence {
-    margin-top: 1rem;
-    padding-top: 0.75rem;
+    margin-top: 0.9rem;
+    padding-top: 0.7rem;
     border-top: 1px solid #E2E8F0;
-    font-size: 0.86rem;
+    font-size: 0.82rem;
     color: #475569;
   }
 
   .nc-footer {
-    margin-top: 2.25rem;
-    padding-top: 1rem;
+    margin-top: 1.6rem;
+    padding-top: 0.85rem;
     border-top: 1px solid #E2E8F0;
-    font-size: 0.82rem;
+    font-size: 0.76rem;
     color: #64748B;
     text-align: center;
-    line-height: 1.5;
+    line-height: 1.45;
   }
 </style>
 """
 
 
 def inject_styles() -> None:
-    """Apply mobile-first Need Card styles."""
+    """Apply phone-frame and mobile-first Need Card styles."""
     st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
