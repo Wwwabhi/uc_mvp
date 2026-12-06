@@ -67,6 +67,15 @@ GLOBAL_CSS = """
     background: #FFFFFF !important;
   }
 
+  @media (min-width: 540px) {
+    [data-testid="stMain"] {
+      min-height: 100vh !important;
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 1rem 0 !important;
+    }
+  }
+
   /* Phone-like container wrapping the entire Streamlit app */
   [data-testid="stMainBlockContainer"],
   .block-container {
@@ -76,7 +85,7 @@ GLOBAL_CSS = """
     height: auto !important;
     min-height: 780px !important;
     flex: none !important;
-    margin: 1.4rem auto 2.5rem auto !important;
+    margin: auto !important;
     background: #F8FAFC !important;
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
@@ -84,7 +93,7 @@ GLOBAL_CSS = """
     padding: 3rem 1rem 3.2rem 1rem !important;
     overflow: visible !important;
     transform: scale(0.95) !important;
-    transform-origin: top center !important;
+    transform-origin: center center !important;
   }
 
   /* Phone speaker / Dynamic Island pill */
