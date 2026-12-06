@@ -7,19 +7,40 @@ from typing import Iterable, Optional
 
 from src.schemas import NeedCard, Verdict
 
+# Liquid and live-electrical building blocks for accurate proximity hazard detection
+_LIQUID_CUE = (
+    r"(?:water|rainwater|leak(?:ing|s|age)?|drip(?:ping|s)?|seep(?:ing|s|age)?|"
+    r"pool(?:ed|ing)?|splash(?:ing|ed)?|flood(?:ed|ing)?|wet|damp)"
+)
+_PROXIMITY_CUE = (
+    r"(?:near|around|onto|into|inside|over|under(?:neath)?|through|behind|"
+    r"above|next\s+to|close\s+to|reaching|touching|along)"
+)
+_ELECTRICAL_TARGET = (
+    r"(?:wall\s+switch(?:board)?|switch\s*board|light\s+switch|main\s+switch|"
+    r"electric(?:al)?\s+switch|power\s+socket|wall\s+socket|socket|power\s+outlet|"
+    r"electrical\s+outlet|plug\s+point|wiring|(?:ceiling|wall|tube|pendant|room|"
+    r"bathroom|kitchen|bedroom|hall(?:way)?)\s+light|light\s+(?:fixture|fitting|bulb|point|holder)|"
+    r"bulb|breaker|mcb|fuse|panel|db\s+box|extension\s+(?:board|cord)|power\s+strip)"
+)
+
 # High-risk hazard keywords that MUST escalate to urgent_professional with zero DIY steps.
 URGENT_HAZARD_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bgas\s+(smell|leak|odou?r|hiss)\b", re.IGNORECASE),
     re.compile(r"\bsmell(s|ing)?\s+gas\b", re.IGNORECASE),
     re.compile(r"\bspark(ing|s|ed)?\b", re.IGNORECASE),
-    re.compile(r"\bburning\s+smell\b", re.IGNORECASE),
+    re.compile(r"\bburning\s+(?:plastic\s+)?smell\b", re.IGNORECASE),
     re.compile(r"\bsmoke\s+(from|coming)\b", re.IGNORECASE),
     re.compile(r"\b(?:exposed|bare)\s+(?:live\s+)?(?:wir(?:e|es|ing)|copper|conductor)\b", re.IGNORECASE),
     re.compile(r"\b(?:copper|conductor|wire)\b.{0,30}\bexposed\b", re.IGNORECASE),
     re.compile(r"\b(?:live\s+wire|still\s+be\s+live)\b", re.IGNORECASE),
-    re.compile(r"\bshock(?:ed|ing)?\b", re.IGNORECASE),
-    re.compile(r"\b(?:water|leak|wet|drip|pool(?:ed|ing)?)\b.{0,50}\b(?:socket|switch|wiring|light|bulb|breaker|fuse|panel|extension\s+board|power\s+strip)\b", re.IGNORECASE),
-    re.compile(r"\b(?:socket|switch|wiring|light|ceiling\s+light|extension\s+board|power\s+strip)\b.{0,50}\b(?:water|leak|wet|drip|pool(?:ed|ing)?)\b", re.IGNORECASE),
+    re.compile(r"\b(?:electric(?:al)?|mild)\s+shock\b", re.IGNORECASE),
+    re.compile(r"\b(?:gave|getting|got|felt|received)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+)?(?:mild\s+|electric(?:al)?\s+)?shock\b", re.IGNORECASE),
+    re.compile(r"\bshocked\s+(?:me|us|when|while|by\s+(?:the|a)\s+(?:appliance|machine|fridge|geyser|tap|switch|wire|plug|heater|dryer))\b", re.IGNORECASE),
+    re.compile(rf"\b{_LIQUID_CUE}\b[^.!?\n]{{0,140}}\b{_PROXIMITY_CUE}\b[^.!?\n]{{0,40}}\b{_ELECTRICAL_TARGET}\b", re.IGNORECASE),
+    re.compile(r"\b(?:leak(?:ing|s)?|drip(?:ping|s)?|seep(?:ing|s)?|pool(?:ed|ing)?|splash(?:ing|ed)?|water)\b[^.!?\n]{0,80}\b(?:onto|into|inside|near|around|over)\s+(?:the\s+|a\s+|my\s+)?(?:\w+\s+)?switch\b", re.IGNORECASE),
+    re.compile(rf"\b(?:wet|damp|soaked)\s+(?:switch(?:board)?|socket|outlet|wiring|panel|extension\s+(?:board|cord)|power\s+strip)\b", re.IGNORECASE),
+    re.compile(rf"\b{_ELECTRICAL_TARGET}\b[^.!?\n]{{0,140}}\b(?:water|leak(?:ing|s)?|drip(?:ping|s)?|seep(?:ing|s)?|pool(?:ed|ing)?|wet|damp)\b", re.IGNORECASE),
     re.compile(r"\bstructural\s+crack\b", re.IGNORECASE),
     re.compile(r"\bcrack\b.{0,45}\b(?:getting\s+wider|widening|load[- ]bearing)\b", re.IGNORECASE),
 )

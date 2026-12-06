@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass, field
@@ -40,6 +41,8 @@ MAX_INPUT_CHARS = 1000
 MAX_OUTPUT_TOKENS = 1024
 REQUEST_TIMEOUT_SECONDS = 20.0
 
+logger = logging.getLogger("need_card.llm")
+
 
 @dataclass
 class AgentResult:
@@ -53,6 +56,7 @@ class AgentResult:
     prompt_version: str = PROMPT_VERSION
     provider: str = "gemini"
     error_fallback: bool = False
+    fallback_reason: Optional[str] = None
 
 
 def get_secret(key: str, default: str = "") -> str:
@@ -405,8 +409,28 @@ def _parse_tool_calls(
     )
 
 
-def build_safe_fallback(user_text: str, provider: str = "gemini") -> AgentResult:
+def _sanitize_exception_reason(exc: Exception) -> str:
+    """Summarize an exception safely without leaking API keys or user prompts."""
+    exc_name = type(exc).__name__
+    msg = str(exc)
+    status_match = re.search(r"\b(4\d{2}|5\d{2})\b", msg)
+    code_match = re.search(r"\b([A-Z_]{4,30})\b", msg)
+    parts = [exc_name]
+    if status_match:
+        parts.append(status_match.group(1))
+    if code_match and code_match.group(1) not in {"HTTP", "JSON"}:
+        parts.append(code_match.group(1))
+    return ":".join(parts)
+
+
+def build_safe_fallback(
+    user_text: str,
+    provider: str = "gemini",
+    reason: Optional[str] = None,
+) -> AgentResult:
     """Return a friendly, safe fallback when the API or validation fails twice."""
+    if reason:
+        logger.warning("LLM fallback triggered (provider=%s, reason=%s)", provider, reason)
     if detect_urgent_hazard(user_text):
         fallback_card = NeedCard(
             need_summary="Potential safety hazard reported. Treat this as urgent.",
@@ -435,7 +459,12 @@ def build_safe_fallback(user_text: str, provider: str = "gemini") -> AgentResult
                 what_would_change="An on-site safety inspection will confirm the exact fault.",
             ),
         )
-        return AgentResult(card=fallback_card, provider=provider, error_fallback=True)
+        return AgentResult(
+            card=fallback_card,
+            provider=provider,
+            error_fallback=True,
+            fallback_reason=reason,
+        )
 
     return AgentResult(
         card=None,
@@ -445,6 +474,7 @@ def build_safe_fallback(user_text: str, provider: str = "gemini") -> AgentResult
         ),
         provider=provider,
         error_fallback=True,
+        fallback_reason=reason,
     )
 
 
@@ -511,7 +541,10 @@ def analyze_need(
     if followup_context:
         combined_input_for_safety = f"{user_input} {followup_context[1]}"
 
+    last_failure_reason: Optional[str] = None
+
     def _run_with_client(run_provider: str, run_client: Any, run_model: str) -> Optional[AgentResult]:
+        nonlocal last_failure_reason
         local_conv = list(conversation)
         for attempt in range(2):
             tool_calls, plain_text = _dispatch_provider_call(
@@ -531,6 +564,13 @@ def analyze_need(
                 )
                 result.prompt_version = prompt_version
             except (ValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                last_failure_reason = f"ValidationError:{type(exc).__name__}"
+                logger.warning(
+                    "Tool schema validation failed (provider=%s, attempt=%d, err=%s)",
+                    run_provider,
+                    attempt + 1,
+                    type(exc).__name__,
+                )
                 if attempt == 0:
                     summary_prev = json.dumps(
                         {"tools": [n for n, _ in tool_calls], "text": plain_text[:200]}
@@ -566,9 +606,17 @@ def analyze_need(
                     and not result.log_payload
                     and not result.calendar_payload
                 ):
+                    last_failure_reason = "EmptyResponse"
                     return None
                 return result
 
+            last_failure_reason = f"GuardrailViolation:{len(guardrail_errors)}"
+            logger.warning(
+                "Guardrail check failed (provider=%s, attempt=%d, count=%d)",
+                run_provider,
+                attempt + 1,
+                len(guardrail_errors),
+            )
             if attempt == 0:
                 summary_prev = json.dumps(
                     {"tools": result.called_tools, "text": (result.plain_message or "")[:200]}
@@ -591,7 +639,9 @@ def analyze_need(
         res = _run_with_client(active_provider, client, chosen_model)
         if res is not None:
             return res
-    except Exception:
+    except Exception as exc:
+        last_failure_reason = _sanitize_exception_reason(exc)
+        logger.warning("Primary provider call failed (provider=%s, reason=%s)", active_provider, last_failure_reason)
         # Automatic secondary free-provider failover (only when caller did not inject a custom client/provider)
         if not explicit_client_passed and explicit_provider is None:
             fallback_order = [p for p in ("groq", "gemini") if p != active_provider]
@@ -604,7 +654,14 @@ def analyze_need(
                         )
                         if alt_res is not None:
                             return alt_res
-                    except Exception:
+                    except Exception as alt_exc:
+                        last_failure_reason = (
+                            f"{last_failure_reason}|failover({alt_provider}):{_sanitize_exception_reason(alt_exc)}"
+                        )
                         continue
 
-    return build_safe_fallback(combined_input_for_safety, provider=active_provider)
+    return build_safe_fallback(
+        combined_input_for_safety,
+        provider=active_provider,
+        reason=last_failure_reason,
+    )

@@ -145,7 +145,7 @@ def run_suite(
         else:
             failures.append(
                 f"{row.case_id} [format]: fallback={result.error_fallback}, "
-                f"guardrails={guardrail_errs}, smart_quotes={has_smart_quotes}"
+                f"reason={result.fallback_reason}, guardrails={guardrail_errs}, smart_quotes={has_smart_quotes}"
             )
 
         if row.eval_suite == "tool_choice":

@@ -90,7 +90,15 @@ def test_guardrails_catch_prices_discounts_and_safety() -> None:
     assert detect_urgent_hazard("A wire has come loose and its copper conductor is exposed")
     assert detect_urgent_hazard("Water pooled underneath my extension board")
     assert detect_urgent_hazard("A crack on my wall is getting wider over the last few days")
+    assert detect_urgent_hazard(
+        "There is water seeping down the damp bedroom wall behind the wardrobe from an upstairs pipe and it is now pooling right near a wall switch."
+    )
+    assert detect_urgent_hazard("Water is dripping onto the geyser switch")
+    # False-positive regression checks
     assert not detect_urgent_hazard("My bathroom tap is dripping slowly")
+    assert not detect_urgent_hazard("My RO water purifier indicator light is blinking red and water flow is slow")
+    assert not detect_urgent_hazard("Water is still lukewarm even though I turned on the geyser switch 20 minutes ago")
+    assert not detect_urgent_hazard("The amount of dust on my AC indoor filter is shocking")
 
     bad_card = NeedCard(
         need_summary="AC repair needed, usually costs ₹500 with 20% off coupon.",
@@ -211,9 +219,27 @@ def test_llm_client_safe_fallback_for_urgent_hazard_after_two_failures() -> None
     client = _FakeAnthropicClient([bad_resp, bad_resp])
     res = analyze_need("I smell gas near my stove", client=client)
     assert res.error_fallback is True
+    assert res.fallback_reason == "GuardrailViolation:1"
     assert res.card is not None
     assert res.card.verdict == Verdict.URGENT_PROFESSIONAL
     assert res.card.first_checks == []
+
+
+def test_need_card_coerces_empty_string_lists() -> None:
+    card = NeedCard(
+        need_summary="Sofa has light surface dust.",
+        category=Category.CLEANING,
+        urgency=Urgency.CAN_WAIT,
+        verdict=Verdict.NO_SERVICE_NEEDED,
+        first_checks="",  # type: ignore[arg-type]
+        questions_to_ask="",  # type: ignore[arg-type]
+        confidence=ConfidenceAssessment(
+            level=ConfidenceLevel.HIGH,
+            what_would_change="If there are deep stains or odours.",
+        ),
+    )
+    assert card.first_checks == []
+    assert card.questions_to_ask == []
 
 
 def test_calendar_ics_export_format() -> None:

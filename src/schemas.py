@@ -94,10 +94,16 @@ class NeedCard(BaseModel):
     calendar_interval_days: Optional[int] = Field(default=None, ge=1, le=730)
     calendar_title: Optional[str] = Field(default=None, max_length=120)
 
-    @field_validator("first_checks", "questions_to_ask")
+    @field_validator("first_checks", "questions_to_ask", mode="before")
     @classmethod
-    def _clean_up_to_three(cls, items: list[str]) -> list[str]:
-        cleaned = [item.strip() for item in items if item and item.strip()]
+    def _clean_up_to_three(cls, items: Any) -> list[str]:
+        if items is None or items == "":
+            return []
+        if isinstance(items, str):
+            items = [items]
+        if not isinstance(items, list):
+            return []
+        cleaned = [str(item).strip() for item in items if item is not None and str(item).strip()]
         return cleaned[:3]
 
     @model_validator(mode="after")
