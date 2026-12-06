@@ -77,8 +77,8 @@ GLOBAL_CSS = """
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
     box-shadow: 0 28px 65px -12px rgba(15, 23, 42, 0.38), 0 0 0 2px #334155 !important;
-    padding: 2.8rem 1rem 2.4rem 1rem !important;
-    overflow-x: hidden;
+    padding: 3rem 1rem 2.6rem 1rem !important;
+    overflow: visible !important;
   }
 
   /* Phone speaker / Dynamic Island pill */
@@ -131,10 +131,20 @@ GLOBAL_CSS = """
 
   .stButton > button, .stDownloadButton > button {
     min-height: 44px;
+    height: auto !important;
     border-radius: 12px;
     font-weight: 600;
-    font-size: 0.88rem;
-    padding: 0.4rem 0.6rem;
+    font-size: 0.85rem;
+    line-height: 1.25 !important;
+    padding: 0.45rem 0.65rem;
+    white-space: normal !important;
+    word-break: break-word !important;
+  }
+
+  .stButton > button p, .stDownloadButton > button p {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
   }
 
   .nc-statusbar {

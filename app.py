@@ -26,7 +26,7 @@ from ui.styles import inject_styles
 EXAMPLE_CHIPS: list[tuple[str, str]] = [
     ("AC noise", "My AC is making a noise and not cooling."),
     ("Leaking tap", "My bathroom tap keeps leaking even when turned off tightly."),
-    ("Deep clean before guests", "Guests are arriving this weekend and my home needs a deep clean."),
+    ("Deep clean", "Guests are arriving this weekend and my home needs a deep clean."),
 ]
 
 
@@ -204,19 +204,17 @@ def main() -> None:
         options = pf.get("options") or []
 
         if options:
-            opt_cols = st.columns(2)
             for idx, opt in enumerate(options):
                 label = str(opt.get("label", ""))
                 hint = opt.get("hint")
                 btn_text = f"{label} ({hint})" if hint else label
-                with opt_cols[idx % 2]:
-                    if st.button(btn_text, key=f"sound_opt_{idx}", use_container_width=True):
-                        _run_triage(
-                            pf["original_input"],
-                            allow_follow_up=False,
-                            followup_context=(pf["question"], btn_text),
-                        )
-                        st.rerun()
+                if st.button(btn_text, key=f"sound_opt_{idx}", use_container_width=True):
+                    _run_triage(
+                        pf["original_input"],
+                        allow_follow_up=False,
+                        followup_context=(pf["question"], btn_text),
+                    )
+                    st.rerun()
         else:
             with st.form("followup_form", clear_on_submit=True):
                 answer = st.text_input(
