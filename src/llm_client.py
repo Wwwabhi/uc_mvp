@@ -15,7 +15,7 @@ from src.guardrails import (
     normalize_ascii_punctuation,
     validate_guardrails,
 )
-from src.prompts.v1 import PROMPT_VERSION, SYSTEM_PROMPT
+from src.prompts.v1_1 import PROMPT_VERSION, SYSTEM_PROMPT
 from src.schemas import (
     RECURRING_CALENDAR_DEFAULTS,
     TOOLS,
@@ -30,8 +30,8 @@ from src.schemas import (
 )
 
 DEFAULT_MODELS: dict[str, str] = {
-    "gemini": "gemini-2.5-flash",
-    "groq": "llama-3.3-70b-versatile",
+    "gemini": "gemini-3.5-flash-lite",
+    "groq": "openai/gpt-oss-120b",
     "anthropic": "claude-sonnet-4-5",
 }
 SUPPORTED_PROVIDERS = ("gemini", "groq", "anthropic")
@@ -484,6 +484,8 @@ def analyze_need(
 ) -> AgentResult:
     """Call configured LLM provider with Need Card tools, validate schema + guardrails, and retry once."""
     user_input = sanitize_user_input(raw_user_input)
+    explicit_client_passed = client is not None
+    explicit_provider = provider
     active_provider = resolve_provider(provider, client=client)
 
     if not user_input:
@@ -509,81 +511,100 @@ def analyze_need(
     if followup_context:
         combined_input_for_safety = f"{user_input} {followup_context[1]}"
 
-    for attempt in range(2):
-        try:
+    def _run_with_client(run_provider: str, run_client: Any, run_model: str) -> Optional[AgentResult]:
+        local_conv = list(conversation)
+        for attempt in range(2):
             tool_calls, plain_text = _dispatch_provider_call(
-                provider=active_provider,
-                client=client,
-                model=chosen_model,
+                provider=run_provider,
+                client=run_client,
+                model=run_model,
                 system_prompt=system_prompt,
-                conversation=conversation,
+                conversation=local_conv,
             )
-        except Exception:
-            return build_safe_fallback(combined_input_for_safety, provider=active_provider)
 
-        try:
-            result = _parse_tool_calls(
-                tool_calls,
-                plain_text,
-                allow_follow_up=allow_follow_up,
-                provider=active_provider,
+            try:
+                result = _parse_tool_calls(
+                    tool_calls,
+                    plain_text,
+                    allow_follow_up=allow_follow_up,
+                    provider=run_provider,
+                )
+                result.prompt_version = prompt_version
+            except (ValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                if attempt == 0:
+                    summary_prev = json.dumps(
+                        {"tools": [n for n, _ in tool_calls], "text": plain_text[:200]}
+                    )
+                    local_conv.append({"role": "assistant", "content": summary_prev})
+                    local_conv.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                f"Your previous tool output failed validation ({exc}). "
+                                "Retry once and return valid tool arguments matching the schema."
+                            ),
+                        }
+                    )
+                    continue
+                return None
+
+            extra_texts: list[str] = []
+            for payload in (result.log_payload, result.calendar_payload):
+                if payload:
+                    extra_texts.extend(str(v) for v in payload.values() if isinstance(v, str))
+
+            guardrail_errors = validate_guardrails(
+                combined_input_for_safety,
+                result.card,
+                result.plain_message,
+                extra_texts=extra_texts,
             )
-            result.prompt_version = prompt_version
-        except (ValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            if not guardrail_errors:
+                if (
+                    result.card is None
+                    and not result.plain_message
+                    and not result.log_payload
+                    and not result.calendar_payload
+                ):
+                    return None
+                return result
+
             if attempt == 0:
                 summary_prev = json.dumps(
-                    {"tools": [n for n, _ in tool_calls], "text": plain_text[:200]}
+                    {"tools": result.called_tools, "text": (result.plain_message or "")[:200]}
                 )
-                conversation.append({"role": "assistant", "content": summary_prev})
-                conversation.append(
+                local_conv.append({"role": "assistant", "content": summary_prev})
+                local_conv.append(
                     {
                         "role": "user",
                         "content": (
-                            f"Your previous tool output failed validation ({exc}). "
-                            "Retry once and return valid tool arguments matching the schema."
+                            f"Your previous output violated safety/policy rules: {'; '.join(guardrail_errors)}. "
+                            "Fix these issues and respond again."
                         ),
                     }
                 )
                 continue
-            return build_safe_fallback(combined_input_for_safety, provider=active_provider)
+            return None
+        return None
 
-        extra_texts: list[str] = []
-        for payload in (result.log_payload, result.calendar_payload):
-            if payload:
-                extra_texts.extend(str(v) for v in payload.values() if isinstance(v, str))
-
-        guardrail_errors = validate_guardrails(
-            combined_input_for_safety,
-            result.card,
-            result.plain_message,
-            extra_texts=extra_texts,
-        )
-        if not guardrail_errors:
-            if (
-                result.card is None
-                and not result.plain_message
-                and not result.log_payload
-                and not result.calendar_payload
-            ):
-                return build_safe_fallback(combined_input_for_safety, provider=active_provider)
-            return result
-
-        if attempt == 0:
-            summary_prev = json.dumps(
-                {"tools": result.called_tools, "text": (result.plain_message or "")[:200]}
-            )
-            conversation.append({"role": "assistant", "content": summary_prev})
-            conversation.append(
-                {
-                    "role": "user",
-                    "content": (
-                        f"Your previous output violated safety/policy rules: {'; '.join(guardrail_errors)}. "
-                        "Fix these issues and respond again."
-                    ),
-                }
-            )
-            continue
-
-        return build_safe_fallback(combined_input_for_safety, provider=active_provider)
+    try:
+        res = _run_with_client(active_provider, client, chosen_model)
+        if res is not None:
+            return res
+    except Exception:
+        # Automatic secondary free-provider failover (only when caller did not inject a custom client/provider)
+        if not explicit_client_passed and explicit_provider is None:
+            fallback_order = [p for p in ("groq", "gemini") if p != active_provider]
+            for alt_provider in fallback_order:
+                alt_client, alt_err = _create_provider_client(alt_provider)
+                if alt_client and not alt_err:
+                    try:
+                        alt_res = _run_with_client(
+                            alt_provider, alt_client, resolve_model(alt_provider)
+                        )
+                        if alt_res is not None:
+                            return alt_res
+                    except Exception:
+                        continue
 
     return build_safe_fallback(combined_input_for_safety, provider=active_provider)

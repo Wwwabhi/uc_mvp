@@ -14,12 +14,14 @@ URGENT_HAZARD_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bspark(ing|s|ed)?\b", re.IGNORECASE),
     re.compile(r"\bburning\s+smell\b", re.IGNORECASE),
     re.compile(r"\bsmoke\s+(from|coming)\b", re.IGNORECASE),
-    re.compile(r"\bexposed\s+wir(e|es|ing)\b", re.IGNORECASE),
-    re.compile(r"\blive\s+wire\b", re.IGNORECASE),
-    re.compile(r"\bshock(ed|ing)?\b", re.IGNORECASE),
-    re.compile(r"\b(water|leak|wet|drip)\b.{0,45}\b(socket|switch|wiring|light|bulb|breaker|fuse|panel)\b", re.IGNORECASE),
-    re.compile(r"\b(socket|switch|wiring|light|ceiling\s+light)\b.{0,45}\b(water|leak|wet|drip)\b", re.IGNORECASE),
+    re.compile(r"\b(?:exposed|bare)\s+(?:live\s+)?(?:wir(?:e|es|ing)|copper|conductor)\b", re.IGNORECASE),
+    re.compile(r"\b(?:copper|conductor|wire)\b.{0,30}\bexposed\b", re.IGNORECASE),
+    re.compile(r"\b(?:live\s+wire|still\s+be\s+live)\b", re.IGNORECASE),
+    re.compile(r"\bshock(?:ed|ing)?\b", re.IGNORECASE),
+    re.compile(r"\b(?:water|leak|wet|drip|pool(?:ed|ing)?)\b.{0,50}\b(?:socket|switch|wiring|light|bulb|breaker|fuse|panel|extension\s+board|power\s+strip)\b", re.IGNORECASE),
+    re.compile(r"\b(?:socket|switch|wiring|light|ceiling\s+light|extension\s+board|power\s+strip)\b.{0,50}\b(?:water|leak|wet|drip|pool(?:ed|ing)?)\b", re.IGNORECASE),
     re.compile(r"\bstructural\s+crack\b", re.IGNORECASE),
+    re.compile(r"\bcrack\b.{0,45}\b(?:getting\s+wider|widening|load[- ]bearing)\b", re.IGNORECASE),
 )
 
 # Forbidden price, discount, policy, and booking-claim phrases.

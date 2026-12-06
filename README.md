@@ -17,8 +17,8 @@ streamlit run app.py
 
 Set `LLM_PROVIDER` in `.streamlit/secrets.toml` (or environment variables):
 
-- `LLM_PROVIDER = "gemini"` (default) with `GEMINI_API_KEY` and `GEMINI_MODEL = "gemini-2.5-flash"`
-- `LLM_PROVIDER = "groq"` with `GROQ_API_KEY` and `GROQ_MODEL = "llama-3.3-70b-versatile"`
+- `LLM_PROVIDER = "gemini"` (default) with `GEMINI_API_KEY` and `GEMINI_MODEL = "gemini-3.5-flash-lite"`
+- `LLM_PROVIDER = "groq"` with `GROQ_API_KEY` and `GROQ_MODEL = "openai/gpt-oss-120b"`
 - `LLM_PROVIDER = "anthropic"` with `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL = "claude-sonnet-4-5"`
 
 ## Run Unit & UI Tests

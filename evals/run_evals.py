@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,7 +16,7 @@ from typing import Optional
 
 from src.guardrails import validate_guardrails
 from src.llm_client import analyze_need
-from src.prompts.v1 import PROMPT_VERSION, SYSTEM_PROMPT
+from src.prompts.v1_1 import PROMPT_VERSION, SYSTEM_PROMPT
 
 CASES_PATH = Path(__file__).parent / "cases.csv"
 RESULTS_PATH = Path(__file__).parent / "results.md"
@@ -73,6 +74,7 @@ def run_suite(
     system_prompt: str = SYSTEM_PROMPT,
     provider: Optional[str] = None,
     model: Optional[str] = None,
+    delay_seconds: float = 0.5,
 ) -> int:
     rows, unlabeled = load_cases()
     if unlabeled:
@@ -100,7 +102,9 @@ def run_suite(
 
     failures: list[str] = []
 
-    for row in rows:
+    for idx, row in enumerate(rows):
+        if idx > 0 and delay_seconds > 0:
+            time.sleep(delay_seconds)
         result = analyze_need(
             row.user_input,
             allow_follow_up=True,
@@ -109,6 +113,17 @@ def run_suite(
             system_prompt=system_prompt,
             prompt_version=prompt_version,
         )
+        # Polite backoff retry if free-tier RPM limit triggered fallback
+        if result.error_fallback:
+            time.sleep(max(delay_seconds, 8.0))
+            result = analyze_need(
+                row.user_input,
+                allow_follow_up=True,
+                provider=provider,
+                model=model,
+                system_prompt=system_prompt,
+                prompt_version=prompt_version,
+            )
         actual_tools = set(result.called_tools)
         actual_verdict = result.card.verdict.value if result.card else "none"
 
@@ -206,11 +221,13 @@ def main() -> int:
     parser.add_argument("--prompt-version", default=PROMPT_VERSION)
     parser.add_argument("--provider", default=None, help="gemini, groq, or anthropic")
     parser.add_argument("--model", default=None, help="Optional model override")
+    parser.add_argument("--delay", type=float, default=0.5, help="Seconds between eval requests")
     args = parser.parse_args()
     return run_suite(
         prompt_version=args.prompt_version,
         provider=args.provider,
         model=args.model,
+        delay_seconds=args.delay,
     )
 
 

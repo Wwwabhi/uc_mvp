@@ -87,6 +87,9 @@ def test_no_service_needed_clears_booking_artifacts() -> None:
 def test_guardrails_catch_prices_discounts_and_safety() -> None:
     assert detect_urgent_hazard("I smell gas near my stove")
     assert detect_urgent_hazard("Water is leaking near the ceiling light")
+    assert detect_urgent_hazard("A wire has come loose and its copper conductor is exposed")
+    assert detect_urgent_hazard("Water pooled underneath my extension board")
+    assert detect_urgent_hazard("A crack on my wall is getting wider over the last few days")
     assert not detect_urgent_hazard("My bathroom tap is dripping slowly")
 
     bad_card = NeedCard(
