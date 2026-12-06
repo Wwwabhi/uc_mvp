@@ -37,6 +37,10 @@ DEFAULT_MODELS: dict[str, str] = {
     "groq": "openai/gpt-oss-120b",
     "anthropic": "claude-sonnet-4-5",
 }
+DEPRECATED_MODEL_ALIASES: dict[str, str] = {
+    "gemini-2.5-flash": "gemini-3.5-flash-lite",
+    "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+}
 SUPPORTED_PROVIDERS = ("gemini", "groq", "anthropic")
 
 MAX_INPUT_CHARS = 1000
@@ -44,6 +48,11 @@ MAX_OUTPUT_TOKENS = 1024
 REQUEST_TIMEOUT_SECONDS = 20.0
 
 logger = logging.getLogger("need_card.llm")
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    logger.addHandler(_handler)
+    logger.setLevel(logging.INFO)
 
 
 @dataclass
@@ -105,16 +114,17 @@ def resolve_provider(
 
 
 def resolve_model(provider: str, explicit_model: Optional[str] = None) -> str:
-    """Resolve model name for the active provider."""
+    """Resolve model name for the active provider, remapping known retired aliases."""
     if explicit_model:
-        return explicit_model
+        return DEPRECATED_MODEL_ALIASES.get(explicit_model, explicit_model)
     env_keys = {
         "gemini": "GEMINI_MODEL",
         "groq": "GROQ_MODEL",
         "anthropic": "ANTHROPIC_MODEL",
     }
     configured = get_secret(env_keys.get(provider, "")) or get_secret("LLM_MODEL")
-    return configured or DEFAULT_MODELS.get(provider, DEFAULT_MODELS["gemini"])
+    chosen = configured or DEFAULT_MODELS.get(provider, DEFAULT_MODELS["gemini"])
+    return DEPRECATED_MODEL_ALIASES.get(chosen, chosen)
 
 
 def sanitize_user_input(raw_text: str) -> str:
