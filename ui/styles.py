@@ -94,7 +94,7 @@ GLOBAL_CSS = """
     display: flex !important;
     flex-direction: column !important;
     margin: 0 auto !important;
-    background: #FFFFFF !important;
+    background: linear-gradient(to bottom, #F8F8F8 0, #F8F8F8 44px, #FFFFFF 44px) !important;
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
     box-shadow: none !important;
@@ -187,12 +187,20 @@ GLOBAL_CSS = """
   }
 
   /* Full-bleed grey top 1/3 region ONLY (never match outer root stVerticalBlock containing form) */
-  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
-    background: #F8F8F8 !important;
+  [data-testid="stLayoutWrapper"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
+    max-width: none !important;
+    width: calc(100% + 2.5rem) !important;
     margin-left: -1.25rem !important;
     margin-right: -1.25rem !important;
-    width: calc(100% + 2.5rem) !important;
-    padding: 0.75rem 1.25rem 1.5rem 1.25rem !important;
+    overflow: visible !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
+    background: #F8F8F8 !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0.55rem 1.25rem 1.5rem 1.25rem !important;
     border-bottom: 1px solid #EFEFF4 !important;
   }
 
