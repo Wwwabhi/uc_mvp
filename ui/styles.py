@@ -80,7 +80,7 @@ GLOBAL_CSS = """
   [data-testid="stMainBlockContainer"],
   .block-container {
     position: relative !important;
-    max-width: 412px !important;
+    max-width: 391px !important;
     width: 100% !important;
     height: auto !important;
     min-height: 780px !important;
