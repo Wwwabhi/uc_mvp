@@ -67,21 +67,21 @@ GLOBAL_CSS = """
     background: #FFFFFF !important;
   }
 
-  /* Phone-like container wrapping the entire Streamlit app */
+  /* Phone-like container wrapping the entire Streamlit app (~10% more compact) */
   [data-testid="stMainBlockContainer"],
   .block-container {
     position: relative !important;
-    max-width: 412px !important;
+    max-width: 371px !important;
     width: 100% !important;
     height: auto !important;
-    min-height: 780px !important;
+    min-height: 702px !important;
     flex: none !important;
-    margin: 1.4rem auto 2.5rem auto !important;
+    margin: 1.2rem auto 2.2rem auto !important;
     background: #F8FAFC !important;
-    border: 11px solid #0F172A !important;
-    border-radius: 44px !important;
+    border: 10px solid #0F172A !important;
+    border-radius: 40px !important;
     box-shadow: none !important;
-    padding: 3rem 1rem 3.2rem 1rem !important;
+    padding: 2.7rem 0.9rem 2.9rem 0.9rem !important;
     overflow: visible !important;
   }
 
@@ -89,11 +89,11 @@ GLOBAL_CSS = """
   .block-container::before {
     content: "";
     position: absolute;
-    top: 12px;
+    top: 11px;
     left: 50%;
     transform: translateX(-50%);
-    width: 108px;
-    height: 24px;
+    width: 97px;
+    height: 22px;
     background: #0F172A;
     border-radius: 999px;
     z-index: 10;
@@ -103,10 +103,10 @@ GLOBAL_CSS = """
   .block-container::after {
     content: "";
     position: absolute;
-    bottom: 10px;
+    bottom: 9px;
     left: 50%;
     transform: translateX(-50%);
-    width: 118px;
+    width: 106px;
     height: 4px;
     background: #94A3B8;
     border-radius: 999px;
@@ -136,13 +136,13 @@ GLOBAL_CSS = """
   }
 
   .stButton > button, .stDownloadButton > button {
-    min-height: 44px;
+    min-height: 40px;
     height: auto !important;
-    border-radius: 12px;
+    border-radius: 11px;
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: 0.79rem;
     line-height: 1.25 !important;
-    padding: 0.45rem 0.65rem;
+    padding: 0.4rem 0.5rem;
     white-space: normal !important;
     word-break: break-word !important;
   }
