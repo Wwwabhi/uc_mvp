@@ -101,7 +101,8 @@ def test_app_example_chip_flow_renders_need_card_and_helpful_buttons() -> None:
     with patch("src.llm_client.analyze_need", return_value=_mock_ac_result()):
         at = AppTest.from_file(APP_PATH, default_timeout=15)
         at.run()
-        at.button[0].click().run()
+        ac_chip = next(b for b in at.button if b.label == "AC noise")
+        ac_chip.click().run()
         assert not at.exception
         markdown_text = "\n".join(el.value for el in at.markdown)
         assert "Book a professional" in markdown_text
@@ -118,7 +119,8 @@ def test_app_sound_buttons_and_not_comfortable_handoff() -> None:
     ):
         at = AppTest.from_file(APP_PATH, default_timeout=15)
         at.run()
-        at.button[0].click().run()
+        ac_chip = next(b for b in at.button if b.label == "AC noise")
+        ac_chip.click().run()
         assert not at.exception
         labels = [b.label for b in at.button]
         assert "Rattle (like loose pebbles in a tin)" in labels

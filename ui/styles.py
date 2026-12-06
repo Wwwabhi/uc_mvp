@@ -1,4 +1,4 @@
-"""Mobile-first CSS with a phone-frame container on desktop and accessible verdict metadata."""
+"""Mobile-first CSS matching the Need Card Material-violet design inside a fixed phone frame."""
 
 from __future__ import annotations
 
@@ -36,16 +36,16 @@ VERDICT_STYLES: dict[Verdict, VerdictBadge] = {
     Verdict.BOOK_PROFESSIONAL: VerdictBadge(
         icon="🧑‍🔧",
         label="Book a professional",
-        bg="#EFF6FF",
-        border="#3B82F6",
-        text="#1E40AF",
+        bg="#F3F2FE",
+        border="#630ED4",
+        text="#3B1E6F",
     ),
     Verdict.URGENT_PROFESSIONAL: VerdictBadge(
         icon="🚨",
         label="Urgent: stop use & call a pro",
-        bg="#FEF2F2",
-        border="#EF4444",
-        text="#991B1B",
+        bg="#FFDAD6",
+        border="#BA1A1A",
+        text="#93000A",
     ),
 }
 
@@ -57,6 +57,8 @@ URGENCY_LABELS: dict[Urgency, str] = {
 
 GLOBAL_CSS = """
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
   #MainMenu, footer, header[data-testid="stHeader"] {
     visibility: hidden;
     height: 0;
@@ -65,6 +67,7 @@ GLOBAL_CSS = """
   /* Plain white backdrop outside the phone frame on desktop */
   html, body, [data-testid="stAppViewContainer"], [data-testid="stApp"] {
     background: #FFFFFF !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
   }
 
   @media (min-width: 540px) {
@@ -91,14 +94,43 @@ GLOBAL_CSS = """
     display: flex !important;
     flex-direction: column !important;
     margin: 0 auto !important;
-    background: #F8FAFC !important;
+    background: #FFFFFF !important;
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
     box-shadow: none !important;
-    padding: 46px 0 28px 0 !important;
+    padding: 40px 0 24px 0 !important;
     overflow: hidden !important;
     transform: scale(0.95) !important;
     transform-origin: center center !important;
+  }
+
+  /* Phone speaker / Dynamic Island pill */
+  .block-container::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 102px;
+    height: 22px;
+    background: #0F172A;
+    border-radius: 999px;
+    z-index: 20;
+  }
+
+  /* Phone home gesture bar */
+  .block-container::after {
+    content: "";
+    position: absolute;
+    bottom: 9px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 114px;
+    height: 4px;
+    background: #94A3B8;
+    border-radius: 999px;
+    opacity: 0.7;
+    z-index: 20;
   }
 
   /* Scrollable inner phone viewport between Dynamic Island and Home Indicator */
@@ -109,43 +141,20 @@ GLOBAL_CSS = """
     height: 100% !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
-    padding: 0.35rem 0.95rem 1.25rem 0.95rem !important;
+    padding: 0 0 1rem 0 !important;
     scrollbar-width: thin;
   }
 
-  /* Phone speaker / Dynamic Island pill */
-  .block-container::before {
-    content: "";
-    position: absolute;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 108px;
-    height: 24px;
-    background: #0F172A;
-    border-radius: 999px;
-    z-index: 10;
-  }
-
-  /* Phone home gesture bar */
-  .block-container::after {
-    content: "";
-    position: absolute;
-    bottom: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 118px;
-    height: 4px;
-    background: #94A3B8;
-    border-radius: 999px;
-    opacity: 0.7;
+  /* Tighten default Streamlit vertical gaps inside the phone screen */
+  [data-testid="stVerticalBlock"] {
+    gap: 0.55rem !important;
   }
 
   /* Edge-to-edge native fit on actual phones */
   @media (max-width: 539px) {
     [data-testid="stAppViewContainer"],
     [data-testid="stApp"] {
-      background: #F8FAFC !important;
+      background: #FFFFFF !important;
     }
     [data-testid="stMain"] {
       height: auto !important;
@@ -161,7 +170,7 @@ GLOBAL_CSS = """
       border: none !important;
       border-radius: 0 !important;
       box-shadow: none !important;
-      padding: 1.1rem 0.9rem 2.2rem 0.9rem !important;
+      padding: 0.75rem 0 2rem 0 !important;
       overflow: visible !important;
       transform: none !important;
     }
@@ -177,6 +186,164 @@ GLOBAL_CSS = """
     }
   }
 
+  /* Top grey header region matching the Material 3 design */
+  [data-testid="stElementContainer"]:has(.nc-topbar-marker) + [data-testid="stElementContainer"] {
+    background: #F8F8F8 !important;
+    padding: 0.75rem 1.1rem 0.2rem 1.1rem !important;
+    margin: 0 !important;
+  }
+
+  [data-testid="stElementContainer"]:has(.nc-topbar-marker) + [data-testid="stElementContainer"] [data-testid="stHorizontalBlock"] {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  [data-testid="stElementContainer"]:has(.nc-topbar-marker) + [data-testid="stElementContainer"] [data-testid="stButton"] > button {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    border-radius: 9999px !important;
+    padding: 0 !important;
+    font-size: 1.05rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .nc-hero-wrap {
+    background: #F8F8F8;
+    padding: 0.5rem 1.15rem 1.45rem 1.15rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid #F1F1F5;
+  }
+
+  .nc-topbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.9rem;
+  }
+
+  .nc-hero-grid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .nc-hero-copy {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .nc-hero-title {
+    font-family: 'Inter', sans-serif;
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.4px;
+    color: #630ED4;
+    margin: 0 0 0.4rem 0;
+  }
+
+  .nc-hero-sub {
+    font-size: 0.87rem;
+    line-height: 1.42;
+    color: #434655;
+    margin: 0;
+  }
+
+  .nc-hero-art {
+    width: 96px;
+    height: 96px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Side padding for body blocks outside the full-bleed top hero */
+  [data-testid="stForm"],
+  [data-testid="stHorizontalBlock"],
+  [data-testid="stAlert"],
+  [data-testid="stExpander"],
+  .nc-card,
+  .nc-section-title,
+  .nc-brief-box,
+  .nc-confidence,
+  .nc-footer,
+  .nc-spacer {
+    margin-left: 1.1rem !important;
+    margin-right: 1.1rem !important;
+  }
+
+  /* Keep nested horizontal blocks inside cards/forms flush */
+  [data-testid="stForm"] [data-testid="stHorizontalBlock"],
+  [data-testid="stExpander"] [data-testid="stHorizontalBlock"] {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  /* Pill-shaped example chips */
+  [data-testid="stElementContainer"]:has(.nc-chips-marker) + [data-testid="stElementContainer"] [data-testid="stButton"] > button {
+    border-radius: 9999px !important;
+    border: 1px solid #C4C5D7 !important;
+    background: #FFFFFF !important;
+    color: #1A1B23 !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    min-height: 38px !important;
+    padding: 0.35rem 0.5rem !important;
+    box-shadow: none !important;
+  }
+
+  [data-testid="stElementContainer"]:has(.nc-chips-marker) + [data-testid="stElementContainer"] [data-testid="stButton"] > button:hover {
+    background: #F3F2FE !important;
+    border-color: #630ED4 !important;
+    color: #630ED4 !important;
+  }
+
+  /* Clean borderless form wrapper matching the docked bottom sheet look */
+  [data-testid="stForm"] {
+    border: none !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  /* Textarea styling matching outline-variant #C4C5D7 & 12px radius */
+  [data-testid="stTextArea"] textarea {
+    border-radius: 12px !important;
+    border: 1px solid #C4C5D7 !important;
+    background: #FFFFFF !important;
+    color: #1A1B23 !important;
+    font-size: 0.88rem !important;
+    padding: 0.7rem 0.85rem !important;
+  }
+
+  [data-testid="stTextArea"] textarea:focus {
+    border-color: #630ED4 !important;
+    box-shadow: 0 0 0 1px #630ED4 !important;
+  }
+
+  /* Primary dark charcoal CTA button matching inverse-surface #2E3039 */
+  [data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"],
+  [data-testid="stFormSubmitButton"] > button {
+    background: #2E3039 !important;
+    color: #FFFFFF !important;
+    border: none !important;
+    border-radius: 12px !important;
+    min-height: 48px !important;
+    font-size: 0.94rem !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+  }
+
+  [data-testid="stFormSubmitButton"] > button:hover {
+    background: #1A1B23 !important;
+  }
+
+  /* Standard secondary buttons */
   .stButton > button, .stDownloadButton > button {
     min-height: 44px;
     height: auto !important;
@@ -187,6 +354,15 @@ GLOBAL_CSS = """
     padding: 0.45rem 0.65rem;
     white-space: normal !important;
     word-break: break-word !important;
+    border: 1px solid #C4C5D7;
+    color: #1A1B23;
+    background: #FFFFFF;
+  }
+
+  .stButton > button:hover, .stDownloadButton > button:hover {
+    border-color: #630ED4;
+    background: #F3F2FE;
+    color: #630ED4;
   }
 
   .stButton > button p, .stDownloadButton > button p {
@@ -195,48 +371,17 @@ GLOBAL_CSS = """
     text-overflow: clip !important;
   }
 
-  .nc-statusbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: #475569;
-    margin-bottom: 0.65rem;
-    padding: 0 0.15rem;
-  }
-
-  .nc-appbar {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 16px;
-    padding: 0.85rem 0.95rem;
-    margin-bottom: 0.85rem;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  }
-
-  .nc-header-title {
-    font-size: 1.45rem;
-    font-weight: 800;
-    color: #0F172A;
-    margin: 0 0 0.2rem 0;
-    line-height: 1.2;
-  }
-
-  .nc-header-sub {
-    font-size: 0.88rem;
-    color: #475569;
-    margin: 0;
-    line-height: 1.38;
+  /* Open breathing space on initial screen to dock input & CTA toward bottom */
+  .nc-spacer {
+    height: 128px;
   }
 
   .nc-card {
     background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    border: 1px solid #E2E1ED;
     border-radius: 16px;
     padding: 1rem 1.05rem;
-    margin-top: 0.85rem;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    margin-top: 0.65rem;
   }
 
   .nc-badge {
@@ -245,7 +390,7 @@ GLOBAL_CSS = """
     gap: 0.4rem;
     padding: 0.35rem 0.72rem;
     border-radius: 999px;
-    font-size: 0.86rem;
+    font-size: 0.84rem;
     font-weight: 700;
     margin-bottom: 0.6rem;
   }
@@ -258,9 +403,9 @@ GLOBAL_CSS = """
   }
 
   .nc-chip {
-    background: #F1F5F9;
-    color: #334155;
-    border: 1px solid #CBD5E1;
+    background: #F3F2FE;
+    color: #3B1E6F;
+    border: 1px solid #E0E1F4;
     border-radius: 999px;
     padding: 0.16rem 0.55rem;
     font-size: 0.76rem;
@@ -268,17 +413,17 @@ GLOBAL_CSS = """
   }
 
   .nc-summary {
-    font-size: 0.98rem;
+    font-size: 0.96rem;
     font-weight: 600;
-    color: #0F172A;
+    color: #1A1B23;
     line-height: 1.42;
     margin: 0.15rem 0 0 0;
   }
 
   .nc-safety {
-    background: #FEF2F2;
-    border-left: 4px solid #DC2626;
-    color: #7F1D1D;
+    background: #FFDAD6;
+    border-left: 4px solid #BA1A1A;
+    color: #93000A;
     padding: 0.7rem 0.85rem;
     border-radius: 8px;
     margin-top: 0.8rem;
@@ -287,40 +432,41 @@ GLOBAL_CSS = """
   }
 
   .nc-section-title {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #475569;
+    color: #434655;
     font-weight: 700;
-    margin: 0.95rem 0 0.35rem 0;
+    margin-top: 0.85rem;
+    margin-bottom: 0.25rem;
   }
 
   .nc-brief-box {
-    background: #F8FAFC;
-    border: 1px solid #CBD5E1;
+    background: #F8F8F8;
+    border: 1px solid #C4C5D7;
     border-radius: 10px;
     padding: 0.75rem 0.85rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.82rem;
-    color: #0F172A;
+    color: #1A1B23;
     white-space: pre-wrap;
     line-height: 1.48;
   }
 
   .nc-confidence {
-    margin-top: 0.9rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid #E2E8F0;
+    margin-top: 0.8rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid #E2E1ED;
     font-size: 0.82rem;
-    color: #475569;
+    color: #434655;
   }
 
   .nc-footer {
-    margin-top: 1.6rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid #E2E8F0;
-    font-size: 0.76rem;
-    color: #64748B;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #E2E1ED;
+    font-size: 0.74rem;
+    color: #434655;
     text-align: center;
     line-height: 1.45;
   }
@@ -329,5 +475,5 @@ GLOBAL_CSS = """
 
 
 def inject_styles() -> None:
-    """Apply phone-frame and mobile-first Need Card styles."""
+    """Apply phone-frame and Material-violet Need Card styles."""
     st.markdown(GLOBAL_CSS, unsafe_allow_html=True)

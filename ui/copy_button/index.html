@@ -11,11 +11,11 @@
       button {
         width: 100%;
         min-height: 44px;
-        background: #1D4ED8;
+        background: #2E3039;
         color: #FFFFFF;
         border: none;
-        border-radius: 10px;
-        font-size: 15px;
+        border-radius: 12px;
+        font-size: 14px;
         font-weight: 600;
         cursor: pointer;
       }
@@ -51,7 +51,7 @@
           sendMessage("streamlit:setComponentValue", { value: copyCount });
           setTimeout(function () {
             btn.textContent = "Copy summary for provider";
-            btn.style.background = "#1D4ED8";
+            btn.style.background = "#2E3039";
           }, 2200);
         } catch (err) {
           btn.textContent = "Select text below to copy";

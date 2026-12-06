@@ -29,6 +29,41 @@ EXAMPLE_CHIPS: list[tuple[str, str]] = [
     ("Deep clean", "Guests are arriving this weekend and my home needs a deep clean."),
 ]
 
+HERO_TAG_SVG = """
+<svg viewBox="0 0 120 120" width="94" height="94" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="tagBack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5B16B8"/>
+      <stop offset="100%" stop-color="#3B1E6F"/>
+    </linearGradient>
+    <linearGradient id="tagFront" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9F67FF"/>
+      <stop offset="100%" stop-color="#630ED4"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="62" cy="108" rx="28" ry="4" fill="#630ED4" opacity="0.14"/>
+  <!-- Back layered tag -->
+  <g transform="translate(12, 6) rotate(8 60 60)">
+    <path d="M52 14 L84 14 C89 14 93 18 93 23 L93 84 C93 89 89 93 84 93 L38 93 C33 93 29 89 29 84 L29 37 Z"
+          fill="url(#tagBack)"/>
+  </g>
+  <!-- Front purple tag -->
+  <g transform="translate(-4, 2) rotate(-14 56 58)">
+    <path d="M46 14 L78 14 C84 14 88 18 88 24 L88 86 C88 92 84 96 78 96 L32 96 C26 96 22 92 22 86 L22 38 Z"
+          fill="url(#tagFront)"/>
+    <circle cx="55" cy="26" r="4.5" fill="#F8F8F8"/>
+    <!-- White clipboard card inside tag -->
+    <rect x="34" y="38" width="42" height="44" rx="7" fill="#FFFFFF" opacity="0.96"/>
+    <rect x="46" y="34" width="18" height="7" rx="3.5" fill="#DDD6FE"/>
+    <!-- Two checklist rows -->
+    <path d="M41 51 L44 54 L49 48" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <line x1="53" y1="51" x2="68" y2="51" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M41 64 L44 67 L49 61" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <line x1="53" y1="64" x2="68" y2="64" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>
+""".strip()
+
 
 def _init_session_state() -> None:
     defaults = {
@@ -47,10 +82,21 @@ def _init_session_state() -> None:
         "_log_hydrated": False,
         "status_notice": None,
         "auto_submit_text": None,
+        "show_help": False,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
+
+
+def _reset_to_home() -> None:
+    st.session_state.need_text = ""
+    st.session_state.pending_followup = None
+    st.session_state.current_result = None
+    st.session_state.current_need_source = ""
+    st.session_state.current_card_id = None
+    st.session_state.status_notice = None
+    st.session_state.auto_submit_text = None
 
 
 def _cache_key(text: str, followup: Optional[tuple[str, str]]) -> str:
@@ -137,7 +183,7 @@ def _escalate_current_card(*, reason_note: str, declined_self_check: bool, self_
 
 def main() -> None:
     st.set_page_config(
-        page_title="Need Card - Home Fix Triage",
+        page_title="Need Card - Home Triage",
         page_icon="🛠️",
         layout="centered",
         initial_sidebar_state="collapsed",
@@ -148,21 +194,53 @@ def main() -> None:
     log_bridge = BrowserLogBridge()
     log_entries = log_bridge.load(st.session_state)
 
+    # Top App Bar inside grey top region (back button + help toggle)
+    st.markdown('<div class="nc-topbar-marker"></div>', unsafe_allow_html=True)
+    bar_left, bar_mid, bar_right = st.columns([1, 4, 1])
+    with bar_left:
+        if st.button("←", key="back_btn", help="Start over"):
+            _reset_to_home()
+            st.rerun()
+    with bar_right:
+        if st.button("?", key="help_btn", help="How Need Card works"):
+            st.session_state.show_help = not st.session_state.show_help
+
+    # Hero Heading + Purple Tag Illustration
     st.markdown(
-        """
-        <div class="nc-statusbar">
-          <span>Home Triage</span>
-          <span>Need Card MVP</span>
-        </div>
-        <div class="nc-appbar">
-          <h1 class="nc-header-title">Need Card</h1>
-          <p class="nc-header-sub">Describe what needs fixing at home. Get honest next steps before you book.</p>
+        f"""
+        <div class="nc-hero-wrap">
+          <div class="nc-hero-grid">
+            <div class="nc-hero-copy">
+              <h1 class="nc-hero-title">Need Card</h1>
+              <p class="nc-hero-sub">Describe what needs fixing at home. Get honest next steps before you book.</p>
+            </div>
+            <div class="nc-hero-art">{HERO_TAG_SVG}</div>
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    # 3 Example Chips (1-tap immediate triage)
+    if st.session_state.show_help:
+        st.info(
+            "**How Need Card works**\n"
+            "- Tells you honestly if a safe self-check or waiting is enough.\n"
+            "- Flags urgent safety hazards first with zero DIY steps.\n"
+            "- Builds a neutral summary and quote checklist you can copy to any provider. "
+            "Never books services, quotes prices, or stores your text."
+        )
+
+    is_initial_screen = (
+        st.session_state.current_result is None
+        and st.session_state.pending_followup is None
+        and not st.session_state.show_help
+        and not st.session_state.status_notice
+    )
+    if is_initial_screen:
+        st.markdown('<div class="nc-spacer"></div>', unsafe_allow_html=True)
+
+    # 3 Pill Example Chips (1-tap immediate triage)
+    st.markdown('<div class="nc-chips-marker"></div>', unsafe_allow_html=True)
     chip_cols = st.columns(3)
     for idx, (chip_label, chip_prompt) in enumerate(EXAMPLE_CHIPS):
         with chip_cols[idx]:
@@ -171,10 +249,11 @@ def main() -> None:
                 st.session_state.pending_followup = None
                 st.session_state.auto_submit_text = chip_prompt
 
-    # Main Input Form
+    # Bottom Input Form
     with st.form("need_input_form", clear_on_submit=False):
         user_input = st.text_area(
             "What needs fixing?",
+            label_visibility="collapsed",
             key="need_text",
             max_chars=MAX_INPUT_CHARS,
             height=96,
