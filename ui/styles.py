@@ -98,7 +98,7 @@ GLOBAL_CSS = """
     border: 11px solid #0F172A !important;
     border-radius: 44px !important;
     box-shadow: none !important;
-    padding: 0 0 22px 0 !important;
+    padding: 0 0 18px 0 !important;
     overflow: hidden !important;
     transform: scale(0.95) !important;
     transform-origin: center center !important;
@@ -186,6 +186,9 @@ GLOBAL_CSS = """
     }
     [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
       padding-top: 0.65rem !important;
+    }
+    .nc-spacer {
+      height: 96px !important;
     }
   }
 
@@ -337,7 +340,14 @@ GLOBAL_CSS = """
     background: transparent !important;
   }
 
-  /* Textarea styling matching outline-variant #C4C5D7 & 12px radius */
+  /* Clean single-border textarea matching outline-variant #C4C5D7 & 12px radius */
+  [data-testid="stTextArea"] [data-baseweb="textarea"],
+  [data-testid="stTextArea"] [data-baseweb="base-input"] {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
   [data-testid="stTextArea"] textarea {
     border-radius: 12px !important;
     border: 1px solid #C4C5D7 !important;
@@ -398,8 +408,13 @@ GLOBAL_CSS = """
   }
 
   /* Open breathing space on initial screen to dock input & CTA toward bottom */
+  [data-testid="stMainBlockContainer"] > div:has(.nc-spacer),
+  .block-container > div:has(.nc-spacer) {
+    padding-bottom: 0.45rem !important;
+  }
+
   .nc-spacer {
-    height: 118px;
+    height: 186px;
   }
 
   .nc-card {
