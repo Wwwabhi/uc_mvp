@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import html
+import importlib
 import os
+import sys
 import time
+from pathlib import Path
 from typing import Optional
 
 import streamlit as st
@@ -23,6 +26,30 @@ from src.llm_client import (
 from src.rate_limit import check_rate_limit
 from src.schemas import PLAIN_LANGUAGE_SOUND_OPTIONS, Category, Verdict
 from src.storage import BrowserLogBridge, HomeLogEntry, build_log_entry
+
+
+def _ensure_fresh_ui_modules() -> None:
+    """Reload ui.* modules automatically when files change on disk (Streamlit Cloud hot-reload)."""
+    styles_reloaded = False
+    for mod_name in ("ui.styles", "ui.components"):
+        already_loaded = mod_name in sys.modules
+        mod = sys.modules[mod_name] if already_loaded else importlib.import_module(mod_name)
+        mod_file = getattr(mod, "__file__", None)
+        if not mod_file:
+            continue
+        try:
+            mtime = Path(mod_file).stat().st_mtime
+        except OSError:
+            continue
+        prev_mtime = getattr(mod, "_nc_loaded_mtime", None)
+        if already_loaded and (prev_mtime != mtime or (mod_name == "ui.components" and styles_reloaded)):
+            mod = importlib.reload(mod)
+            if mod_name == "ui.styles":
+                styles_reloaded = True
+        setattr(mod, "_nc_loaded_mtime", mtime)
+
+
+_ensure_fresh_ui_modules()
 from ui.components import render_footer, render_home_log, render_loading_screen, render_need_card
 from ui.styles import inject_styles
 
