@@ -263,3 +263,56 @@ def render_footer() -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+def render_loading_screen() -> None:
+    """Render a dedicated full-frame loading screen with morphing home appliances."""
+    loading_html = "\n".join(
+        [
+            '<div class="nc-loading-screen" role="status" aria-live="polite">',
+            '<div class="nc-morph-stage" aria-hidden="true">',
+            '<div class="nc-morph-halo"></div>',
+            '<div class="nc-appliance nc-appliance-1">',
+            '<svg viewBox="0 0 96 96" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">',
+            '<rect x="12" y="24" width="72" height="34" rx="10" fill="#F3F2FE" stroke="#630ED4" stroke-width="3"/>',
+            '<line x1="22" y1="48" x2="74" y2="48" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round"/>',
+            '<circle cx="71" cy="34" r="3" fill="#630ED4"/>',
+            '<path d="M30 66 C28 71, 32 74, 30 79" stroke="#7C3AED" stroke-width="2.6" stroke-linecap="round"/>',
+            '<path d="M48 66 C46 71, 50 74, 48 79" stroke="#7C3AED" stroke-width="2.6" stroke-linecap="round"/>',
+            '<path d="M66 66 C64 71, 68 74, 66 79" stroke="#7C3AED" stroke-width="2.6" stroke-linecap="round"/>',
+            "</svg>",
+            "</div>",
+            '<div class="nc-appliance nc-appliance-2">',
+            '<svg viewBox="0 0 96 96" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">',
+            '<rect x="20" y="14" width="56" height="68" rx="12" fill="#F3F2FE" stroke="#630ED4" stroke-width="3"/>',
+            '<line x1="20" y1="30" x2="76" y2="30" stroke="#630ED4" stroke-width="2.6"/>',
+            '<circle cx="32" cy="22" r="2.8" fill="#630ED4"/>',
+            '<circle cx="42" cy="22" r="2.8" fill="#9F67FF"/>',
+            '<circle cx="48" cy="54" r="16" fill="#FFFFFF" stroke="#630ED4" stroke-width="3"/>',
+            '<path d="M38 55 C42 49, 52 59, 58 52" stroke="#7C3AED" stroke-width="2.6" stroke-linecap="round"/>',
+            "</svg>",
+            "</div>",
+            '<div class="nc-appliance nc-appliance-3">',
+            '<svg viewBox="0 0 96 96" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">',
+            '<path d="M20 74 H36 V50 C36 39, 44 32, 54 32 H64 C70 32, 74 36, 74 42 V46 H60 V42 C60 40, 58 39, 55 39 C49 39, 45 43, 45 50 V74" fill="#F3F2FE" stroke="#630ED4" stroke-width="3" stroke-linejoin="round"/>',
+            '<line x1="28" y1="22" x2="48" y2="22" stroke="#630ED4" stroke-width="3" stroke-linecap="round"/>',
+            '<line x1="38" y1="22" x2="38" y2="32" stroke="#630ED4" stroke-width="3" stroke-linecap="round"/>',
+            '<path d="M67 56 C67 56, 74 65, 74 70 C74 74, 71 77, 67 77 C63 77, 60 74, 60 70 C60 65, 67 56, 67 56 Z" fill="#9F67FF" stroke="#630ED4" stroke-width="2.4"/>',
+            "</svg>",
+            "</div>",
+            '<div class="nc-appliance nc-appliance-4">',
+            '<svg viewBox="0 0 96 96" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">',
+            '<rect x="26" y="12" width="44" height="72" rx="10" fill="#F3F2FE" stroke="#630ED4" stroke-width="3"/>',
+            '<line x1="26" y1="42" x2="70" y2="42" stroke="#630ED4" stroke-width="2.6"/>',
+            '<line x1="34" y1="24" x2="34" y2="33" stroke="#7C3AED" stroke-width="3" stroke-linecap="round"/>',
+            '<line x1="34" y1="52" x2="34" y2="66" stroke="#7C3AED" stroke-width="3" stroke-linecap="round"/>',
+            "</svg>",
+            "</div>",
+            "</div>",
+            '<div class="nc-loading-title">We are finding the best possible solution for you</div>',
+            '<div class="nc-loading-sub">Checking safety, quick home checks, and next steps...</div>',
+            '<div class="nc-loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>',
+            "</div>",
+        ]
+    )
+    st.markdown(loading_html, unsafe_allow_html=True)

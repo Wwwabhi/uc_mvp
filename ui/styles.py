@@ -782,6 +782,192 @@ GLOBAL_CSS = """
       padding-bottom: 1.5rem !important;
     }
   }
+
+  /* Dedicated Morphing-Appliance Loading Screen */
+  @keyframes ncApplianceMorph {
+    0% {
+      opacity: 0;
+      transform: scale(0.58) rotate(-14deg);
+      filter: blur(6px);
+    }
+    6% {
+      opacity: 1;
+      transform: scale(1.06) rotate(2deg);
+      filter: blur(0px);
+    }
+    12%, 23% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+      filter: blur(0px);
+    }
+    29% {
+      opacity: 0;
+      transform: scale(1.16) rotate(14deg);
+      filter: blur(6px);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.58) rotate(-14deg);
+      filter: blur(6px);
+    }
+  }
+
+  @keyframes ncHaloPulse {
+    0%, 100% {
+      transform: scale(0.92);
+      opacity: 0.8;
+    }
+    50% {
+      transform: scale(1.08);
+      opacity: 1;
+    }
+  }
+
+  @keyframes ncDotBounce {
+    0%, 80%, 100% {
+      transform: translateY(0);
+      opacity: 0.35;
+    }
+    40% {
+      transform: translateY(-5px);
+      opacity: 1;
+    }
+  }
+
+  [data-testid="stMainBlockContainer"]:has(.nc-loading-screen) > div,
+  .block-container:has(.nc-loading-screen) > div {
+    overflow: hidden !important;
+    position: static !important;
+  }
+
+  [data-testid="stMainBlockContainer"]:has(.nc-loading-screen) > div > *,
+  .block-container:has(.nc-loading-screen) > div > *,
+  [data-testid="stMainBlockContainer"]:has(.nc-loading-screen) [data-testid="stLayoutWrapper"],
+  [data-testid="stMainBlockContainer"]:has(.nc-loading-screen) [data-testid="stVerticalBlock"] {
+    position: static !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  [data-testid="stElementContainer"]:has(.nc-loading-screen) {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 30 !important;
+    background: #FFFFFF !important;
+  }
+
+  .nc-loading-screen {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(180deg, #F8F8F8 0%, #FFFFFF 36%, #FFFFFF 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 56px 28px 40px 28px;
+    text-align: center;
+    gap: 12px;
+  }
+
+  .nc-morph-stage {
+    position: relative;
+    width: 124px;
+    height: 124px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+
+  .nc-morph-halo {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: radial-gradient(circle, #EFEAFE 0%, rgba(243, 242, 254, 0.5) 55%, rgba(255, 255, 255, 0) 75%);
+    animation: ncHaloPulse 2.4s ease-in-out infinite;
+  }
+
+  .nc-appliance {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    animation: ncApplianceMorph 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    will-change: transform, opacity, filter;
+  }
+
+  .nc-appliance-1 {
+    animation-delay: 0s;
+  }
+
+  .nc-appliance-2 {
+    animation-delay: -3.6s;
+  }
+
+  .nc-appliance-3 {
+    animation-delay: -2.4s;
+  }
+
+  .nc-appliance-4 {
+    animation-delay: -1.2s;
+  }
+
+  .nc-loading-title {
+    font-size: 1.08rem;
+    font-weight: 700;
+    line-height: 1.38;
+    color: #1A1B23;
+    max-width: 268px;
+  }
+
+  .nc-loading-sub {
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #434655;
+    max-width: 256px;
+  }
+
+  .nc-loading-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .nc-loading-dots span {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: #630ED4;
+    animation: ncDotBounce 1.2s ease-in-out infinite;
+  }
+
+  .nc-loading-dots span:nth-child(2) {
+    animation-delay: 0.18s;
+  }
+
+  .nc-loading-dots span:nth-child(3) {
+    animation-delay: 0.36s;
+  }
+
+  @media (max-width: 539px) {
+    [data-testid="stElementContainer"]:has(.nc-loading-screen),
+    .nc-loading-screen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+    }
+  }
 </style>
 """
 

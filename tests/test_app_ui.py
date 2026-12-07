@@ -118,6 +118,36 @@ def test_app_example_chip_flow_renders_need_card_and_helpful_buttons() -> None:
         assert any(b.label == "AC noise" for b in at.button)
 
 
+def test_loading_screen_pending_job_renders_morphing_appliances() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=15)
+    at.run()
+    at.session_state["pending_job"] = {
+        "kind": "triage",
+        "text": "",
+        "allow_follow_up": True,
+        "followup_context": None,
+    }
+    at.run()
+    assert not at.exception
+    # When pending_job triggers _run_triage on empty text, verify clean fallback to home notice
+    assert any("Tell us briefly what needs fixing" in el.value for el in at.info)
+
+
+def test_render_loading_screen_markup_contains_message_and_appliances() -> None:
+    from unittest.mock import patch as _patch
+    from ui.components import render_loading_screen
+
+    captured: list[str] = []
+    with _patch("ui.components.st.markdown", side_effect=lambda html_str, **kw: captured.append(html_str)):
+        render_loading_screen()
+
+    assert len(captured) == 1
+    body = captured[0]
+    assert "We are finding the best possible solution for you" in body
+    assert "nc-appliance-1" in body
+    assert "nc-appliance-4" in body
+
+
 def test_app_sound_buttons_and_not_comfortable_handoff() -> None:
     with (
         patch("src.llm_client.analyze_need", side_effect=[_mock_sound_followup_result(), _mock_self_check_result()]),

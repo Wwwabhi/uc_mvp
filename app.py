@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import html
+import os
+import time
 from typing import Optional
 
 import streamlit as st
@@ -21,7 +23,7 @@ from src.llm_client import (
 from src.rate_limit import check_rate_limit
 from src.schemas import PLAIN_LANGUAGE_SOUND_OPTIONS, Category, Verdict
 from src.storage import BrowserLogBridge, HomeLogEntry, build_log_entry
-from ui.components import render_footer, render_home_log, render_need_card
+from ui.components import render_footer, render_home_log, render_loading_screen, render_need_card
 from ui.styles import inject_styles
 
 EXAMPLE_CHIPS: list[tuple[str, str]] = [
@@ -83,6 +85,7 @@ def _init_session_state() -> None:
         "_log_hydrated": False,
         "status_notice": None,
         "auto_submit_text": None,
+        "pending_job": None,
         "show_help": False,
     }
     for key, value in defaults.items():
@@ -98,6 +101,7 @@ def _reset_to_home() -> None:
     st.session_state.current_card_id = None
     st.session_state.status_notice = None
     st.session_state.auto_submit_text = None
+    st.session_state.pending_job = None
     st.session_state.show_help = False
 
 
@@ -111,6 +115,7 @@ def _run_triage(
     *,
     allow_follow_up: bool,
     followup_context: Optional[tuple[str, str]] = None,
+    show_spinner: bool = True,
 ) -> None:
     cleaned = sanitize_user_input(user_text)
     if not cleaned:
@@ -135,7 +140,14 @@ def _run_triage(
             )
             return
 
-        with st.spinner("Checking what you need..."):
+        if show_spinner:
+            with st.spinner("Checking what you need..."):
+                result = analyze_need(
+                    cleaned,
+                    allow_follow_up=allow_follow_up,
+                    followup_context=followup_context,
+                )
+        else:
             result = analyze_need(
                 cleaned,
                 allow_follow_up=allow_follow_up,
@@ -164,13 +176,28 @@ def _run_triage(
     st.session_state.current_card_id = c_key[:12]
 
 
-def _escalate_current_card(*, reason_note: str, declined_self_check: bool, self_check_failed: bool) -> None:
+def _escalate_current_card(
+    *,
+    reason_note: str,
+    declined_self_check: bool,
+    self_check_failed: bool,
+    show_spinner: bool = True,
+) -> None:
     """Transition a self_check_first card onto the professional path without re-running triage_need."""
     current: Optional[AgentResult] = st.session_state.current_result
     if current is None or current.card is None:
         return
 
-    with st.spinner("Preparing your provider summary and quote checklist..."):
+    if show_spinner:
+        with st.spinner("Preparing your provider summary and quote checklist..."):
+            handoff_result = build_professional_handoff(
+                st.session_state.current_need_source or current.card.need_summary,
+                current.card,
+                reason_note=reason_note,
+                declined_self_check=declined_self_check,
+                self_check_failed=self_check_failed,
+            )
+    else:
         handoff_result = build_professional_handoff(
             st.session_state.current_need_source or current.card.need_summary,
             current.card,
@@ -183,6 +210,40 @@ def _escalate_current_card(*, reason_note: str, declined_self_check: bool, self_
     st.session_state.current_card_id = f"{st.session_state.current_card_id}_{suffix}"
 
 
+def _schedule_triage(
+    user_text: str,
+    *,
+    allow_follow_up: bool,
+    followup_context: Optional[tuple[str, str]] = None,
+) -> None:
+    """Validate/rate-limit quickly and hand off to the dedicated Loading Screen."""
+    cleaned = sanitize_user_input(user_text)
+    if not cleaned:
+        st.session_state.status_notice = ("info", "Tell us briefly what needs fixing, or tap one of the examples.")
+        st.rerun()
+
+    st.session_state.status_notice = None
+    st.session_state.pending_followup = None
+    st.session_state.pending_job = {
+        "kind": "triage",
+        "text": cleaned,
+        "allow_follow_up": allow_follow_up,
+        "followup_context": list(followup_context) if followup_context else None,
+    }
+    st.rerun()
+
+
+def _schedule_handoff(*, reason_note: str, declined_self_check: bool, self_check_failed: bool) -> None:
+    """Transition self-check decline/failure through the dedicated Loading Screen."""
+    st.session_state.pending_job = {
+        "kind": "handoff",
+        "reason_note": reason_note,
+        "declined_self_check": declined_self_check,
+        "self_check_failed": self_check_failed,
+    }
+    st.rerun()
+
+
 def main() -> None:
     st.set_page_config(
         page_title="Need Card - Home Triage",
@@ -192,6 +253,35 @@ def main() -> None:
     )
     inject_styles()
     _init_session_state()
+
+    # ------------------------------------------------------------------
+    # Dedicated Loading Screen while triage or handoff runs
+    # ------------------------------------------------------------------
+    if st.session_state.pending_job is not None:
+        job = st.session_state.pending_job
+        st.session_state.pending_job = None
+        render_loading_screen()
+        if job.get("kind") == "triage":
+            ctx_raw = job.get("followup_context")
+            ctx = (str(ctx_raw[0]), str(ctx_raw[1])) if ctx_raw else None
+            c_key = _cache_key(str(job["text"]), ctx)
+            was_cached = c_key in st.session_state.query_cache
+            _run_triage(
+                str(job["text"]),
+                allow_follow_up=bool(job.get("allow_follow_up", True)),
+                followup_context=ctx,
+                show_spinner=False,
+            )
+            if was_cached and not os.environ.get("PYTEST_CURRENT_TEST"):
+                time.sleep(1.8)
+        elif job.get("kind") == "handoff":
+            _escalate_current_card(
+                reason_note=str(job["reason_note"]),
+                declined_self_check=bool(job.get("declined_self_check", False)),
+                self_check_failed=bool(job.get("self_check_failed", False)),
+                show_spinner=False,
+            )
+        st.rerun()
 
     result: Optional[AgentResult] = st.session_state.current_result
 
@@ -249,12 +339,12 @@ def main() -> None:
                 card_id=card_id,
                 already_saved=already_saved,
                 on_save_log=_save_entry,
-                on_not_comfortable=lambda: _escalate_current_card(
+                on_not_comfortable=lambda: _schedule_handoff(
                     reason_note="Customer declined the self-check (not comfortable doing this).",
                     declined_self_check=True,
                     self_check_failed=False,
                 ),
-                on_self_check_failed=lambda: _escalate_current_card(
+                on_self_check_failed=lambda: _schedule_handoff(
                     reason_note="Customer tried the self-check and it did not fix the issue.",
                     declined_self_check=False,
                     self_check_failed=True,
@@ -372,11 +462,9 @@ def main() -> None:
     if st.session_state.auto_submit_text:
         prompt_to_run = st.session_state.auto_submit_text
         st.session_state.auto_submit_text = None
-        _run_triage(prompt_to_run, allow_follow_up=True)
-        st.rerun()
+        _schedule_triage(prompt_to_run, allow_follow_up=True)
     elif submitted:
-        _run_triage(user_input, allow_follow_up=True)
-        st.rerun()
+        _schedule_triage(user_input, allow_follow_up=True)
 
     # Friendly status/rate-limit notice
     if st.session_state.status_notice:
@@ -423,12 +511,11 @@ def main() -> None:
                     hint = opt.get("hint")
                     btn_text = f"{label} ({hint})" if hint else label
                     if st.button(btn_text, key=f"sound_opt_{idx}", use_container_width=True):
-                        _run_triage(
+                        _schedule_triage(
                             pf["original_input"],
                             allow_follow_up=False,
                             followup_context=(pf["question"], btn_text),
                         )
-                        st.rerun()
             else:
                 with st.form("followup_form", clear_on_submit=True):
                     answer = st.text_input(
@@ -444,19 +531,17 @@ def main() -> None:
                         skip_submit = st.form_submit_button("Skip", use_container_width=True)
 
                 if followup_submit and answer.strip():
-                    _run_triage(
+                    _schedule_triage(
                         pf["original_input"],
                         allow_follow_up=False,
                         followup_context=(pf["question"], answer.strip()),
                     )
-                    st.rerun()
                 elif skip_submit:
-                    _run_triage(
+                    _schedule_triage(
                         pf["original_input"],
                         allow_follow_up=False,
                         followup_context=(pf["question"], "Not sure / no extra details"),
                     )
-                    st.rerun()
 
 
 if __name__ == "__main__":
