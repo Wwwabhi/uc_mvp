@@ -115,7 +115,7 @@ GLOBAL_CSS = """
     height: 22px;
     background: #0F172A;
     border-radius: 999px;
-    z-index: 20;
+    z-index: 35;
   }
 
   /* Phone home gesture bar */
@@ -130,7 +130,7 @@ GLOBAL_CSS = """
     background: #94A3B8;
     border-radius: 999px;
     opacity: 0.7;
-    z-index: 20;
+    z-index: 35;
   }
 
   /* Scrollable inner phone viewport with consistent 20px left/right gutters */
@@ -188,13 +188,14 @@ GLOBAL_CSS = """
       padding-top: 0.65rem !important;
     }
     .nc-spacer {
-      height: 96px !important;
+      min-height: 64px !important;
     }
   }
 
-  /* Take non-visual style/marker/localStorage slots out of flex flow so top hero sits flush */
+  /* Take non-visual style/marker/localStorage slots out of flex flow so top hero & sheet sit flush */
   [data-testid="stElementContainer"]:has(style),
   [data-testid="stElementContainer"]:has(.nc-hero-scope),
+  [data-testid="stElementContainer"]:has(.nc-sheet-scope),
   .st-key-nc_ls_read {
     position: absolute !important;
     width: 0 !important;
@@ -407,14 +408,34 @@ GLOBAL_CSS = """
     text-overflow: clip !important;
   }
 
-  /* Open breathing space on initial screen to dock input & CTA toward bottom */
   [data-testid="stMainBlockContainer"] > div:has(.nc-spacer),
   .block-container > div:has(.nc-spacer) {
-    padding-bottom: 0.45rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-bottom: 0.85rem !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-spacer) {
+    flex: 1 1 auto !important;
+    min-height: 100% !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-spacer) > * {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-spacer) > *:has(.nc-spacer) {
+    flex: 1 1 auto !important;
+    min-height: 24px !important;
   }
 
   .nc-spacer {
-    height: 186px;
+    min-height: 24px;
   }
 
   .nc-card {
@@ -503,13 +524,185 @@ GLOBAL_CSS = """
   }
 
   .nc-footer {
-    margin-top: 1rem;
-    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
     border-top: 1px solid #E2E1ED;
     font-size: 0.74rem;
     color: #434655;
     text-align: center;
     line-height: 1.45;
+  }
+
+  /* Follow-Up Bottom Sheet + Dark Blurred Backdrop */
+  @keyframes ncSheetSlideUp {
+    from {
+      transform: translateY(28px);
+      opacity: 0.85;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  [data-testid="stMainBlockContainer"]:has(.nc-sheet-scope) > div,
+  .block-container:has(.nc-sheet-scope) > div {
+    overflow: hidden !important;
+  }
+
+  [data-testid="stMainBlockContainer"]:has(.nc-sheet-scope) > div,
+  [data-testid="stMainBlockContainer"]:has(.nc-sheet-scope) > div > *,
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-sheet-scope) {
+    position: static !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-sheet-scope) > *:not(:has(.nc-sheet-backdrop)):not(:has(.nc-sheet-scope)) {
+    filter: blur(3px) brightness(0.78) !important;
+    pointer-events: none !important;
+    transition: filter 160ms ease !important;
+  }
+
+  [data-testid="stElementContainer"]:has(.nc-sheet-backdrop) {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 15 !important;
+    pointer-events: auto !important;
+  }
+
+  .nc-sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+  }
+
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 85% !important;
+    overflow-y: auto !important;
+    margin: 0 !important;
+    padding: 0.55rem 1.25rem 1.65rem 1.25rem !important;
+    background: #FFFFFF !important;
+    border-top-left-radius: 26px !important;
+    border-top-right-radius: 26px !important;
+    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.25) !important;
+    z-index: 25 !important;
+    animation: ncSheetSlideUp 200ms cubic-bezier(0.2, 0, 0, 1) !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) {
+    gap: 0.42rem !important;
+    position: relative !important;
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) [data-testid="stHorizontalBlock"]:has(.st-key-close_sheet_btn) {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
+    gap: 0.5rem !important;
+  }
+
+  .nc-sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: #D4D5E2;
+    margin: 0.05rem auto 0.35rem auto;
+  }
+
+  .nc-sheet-header {
+    margin-bottom: 0.75rem;
+  }
+
+  .nc-sheet-eyebrow {
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #630ED4;
+    margin-bottom: 0.18rem;
+  }
+
+  .nc-sheet-question {
+    font-size: 0.98rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #1A1B23;
+  }
+
+  .st-key-close_sheet_btn {
+    display: flex !important;
+    justify-content: flex-end !important;
+  }
+
+  .st-key-close_sheet_btn button {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    border-radius: 9999px !important;
+    padding: 0 !important;
+    font-size: 0.85rem !important;
+    background: #F3F2FE !important;
+    border: 1px solid #E2E1ED !important;
+    color: #434655 !important;
+    box-shadow: none !important;
+  }
+
+  .st-key-close_sheet_btn button:hover {
+    background: #E0E1F4 !important;
+    color: #1A1B23 !important;
+  }
+
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) [class*="st-key-sound_opt_"] button {
+    min-height: 42px !important;
+    padding: 0.4rem 0.75rem !important;
+    border-radius: 12px !important;
+    border: 1px solid #C4C5D7 !important;
+    background: #FFFFFF !important;
+    color: #1A1B23 !important;
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+  }
+
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) [class*="st-key-sound_opt_"] button:hover {
+    border-color: #630ED4 !important;
+    background: #F3F2FE !important;
+    color: #630ED4 !important;
+  }
+
+  @media (max-width: 539px) {
+    [data-testid="stElementContainer"]:has(.nc-sheet-backdrop) {
+      position: fixed !important;
+      inset: 0 !important;
+    }
+    .nc-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+    }
+    [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) {
+      position: fixed !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      max-height: 84vh !important;
+      padding-bottom: 1.5rem !important;
+    }
   }
 </style>
 """

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 from typing import Optional
 
 import streamlit as st
@@ -229,7 +230,6 @@ def main() -> None:
 
     is_initial_screen = (
         st.session_state.current_result is None
-        and st.session_state.pending_followup is None
         and not st.session_state.show_help
         and not st.session_state.status_notice
     )
@@ -272,52 +272,68 @@ def main() -> None:
         else:
             st.info(msg)
 
-    # Single Follow-Up Question State (at most 1 follow-up; sound choices use buttons)
+    # Single Follow-Up Question Bottom Sheet (at most 1 follow-up; sound choices use buttons)
     if st.session_state.pending_followup:
         pf = st.session_state.pending_followup
-        st.info(f"**One quick question:** {pf['question']}")
-        options = pf.get("options") or []
+        st.markdown('<div class="nc-sheet-backdrop"></div>', unsafe_allow_html=True)
+        with st.container():
+            st.markdown('<span class="nc-sheet-scope"></span>', unsafe_allow_html=True)
+            st.markdown('<div class="nc-sheet-handle"></div>', unsafe_allow_html=True)
+            hdr_left, hdr_right = st.columns([6, 1])
+            with hdr_left:
+                st.markdown(
+                    '<div class="nc-sheet-header">'
+                    '<div class="nc-sheet-eyebrow">One quick question</div>'
+                    f'<div class="nc-sheet-question">{html.escape(str(pf["question"]))}</div>'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+            with hdr_right:
+                if st.button("✕", key="close_sheet_btn", help="Close"):
+                    st.session_state.pending_followup = None
+                    st.rerun()
 
-        if options:
-            for idx, opt in enumerate(options):
-                label = str(opt.get("label", ""))
-                hint = opt.get("hint")
-                btn_text = f"{label} ({hint})" if hint else label
-                if st.button(btn_text, key=f"sound_opt_{idx}", use_container_width=True):
+            options = pf.get("options") or []
+            if options:
+                for idx, opt in enumerate(options):
+                    label = str(opt.get("label", ""))
+                    hint = opt.get("hint")
+                    btn_text = f"{label} ({hint})" if hint else label
+                    if st.button(btn_text, key=f"sound_opt_{idx}", use_container_width=True):
+                        _run_triage(
+                            pf["original_input"],
+                            allow_follow_up=False,
+                            followup_context=(pf["question"], btn_text),
+                        )
+                        st.rerun()
+            else:
+                with st.form("followup_form", clear_on_submit=True):
+                    answer = st.text_input(
+                        "Your answer",
+                        key="followup_answer",
+                        max_chars=300,
+                        placeholder="Type a short answer...",
+                    )
+                    col_a, col_b = st.columns([3, 1])
+                    with col_a:
+                        followup_submit = st.form_submit_button("Continue", type="primary", use_container_width=True)
+                    with col_b:
+                        skip_submit = st.form_submit_button("Skip", use_container_width=True)
+
+                if followup_submit and answer.strip():
                     _run_triage(
                         pf["original_input"],
                         allow_follow_up=False,
-                        followup_context=(pf["question"], btn_text),
+                        followup_context=(pf["question"], answer.strip()),
                     )
                     st.rerun()
-        else:
-            with st.form("followup_form", clear_on_submit=True):
-                answer = st.text_input(
-                    "Your answer",
-                    key="followup_answer",
-                    max_chars=300,
-                    placeholder="Type a short answer...",
-                )
-                col_a, col_b = st.columns([3, 1])
-                with col_a:
-                    followup_submit = st.form_submit_button("Continue", type="primary", use_container_width=True)
-                with col_b:
-                    skip_submit = st.form_submit_button("Skip", use_container_width=True)
-
-            if followup_submit and answer.strip():
-                _run_triage(
-                    pf["original_input"],
-                    allow_follow_up=False,
-                    followup_context=(pf["question"], answer.strip()),
-                )
-                st.rerun()
-            elif skip_submit:
-                _run_triage(
-                    pf["original_input"],
-                    allow_follow_up=False,
-                    followup_context=(pf["question"], "Not sure / no extra details"),
-                )
-                st.rerun()
+                elif skip_submit:
+                    _run_triage(
+                        pf["original_input"],
+                        allow_follow_up=False,
+                        followup_context=(pf["question"], "Not sure / no extra details"),
+                    )
+                    st.rerun()
 
     log_bridge = BrowserLogBridge()
     log_entries = log_bridge.load(st.session_state)
