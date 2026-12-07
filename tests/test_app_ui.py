@@ -110,6 +110,12 @@ def test_app_example_chip_flow_renders_need_card_and_helpful_buttons() -> None:
         button_labels = [b.label for b in at.button]
         assert "Helpful" in button_labels
         assert "Not helpful" in button_labels
+        assert "AC noise" not in button_labels
+
+        back_btn = next(b for b in at.button if b.key == "result_back_btn")
+        back_btn.click().run()
+        assert not at.exception
+        assert any(b.label == "AC noise" for b in at.button)
 
 
 def test_app_sound_buttons_and_not_comfortable_handoff() -> None:

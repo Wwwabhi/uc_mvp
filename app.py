@@ -98,6 +98,7 @@ def _reset_to_home() -> None:
     st.session_state.current_card_id = None
     st.session_state.status_notice = None
     st.session_state.auto_submit_text = None
+    st.session_state.show_help = False
 
 
 def _cache_key(text: str, followup: Optional[tuple[str, str]]) -> str:
@@ -192,6 +193,117 @@ def main() -> None:
     inject_styles()
     _init_session_state()
 
+    result: Optional[AgentResult] = st.session_state.current_result
+
+    # ------------------------------------------------------------------
+    # Screen 2: Dedicated Result Screen with top Back icon & Need Card
+    # ------------------------------------------------------------------
+    if result is not None:
+        with st.container():
+            st.markdown('<span class="nc-topbar-scope"></span>', unsafe_allow_html=True)
+            bar_left, bar_mid, bar_right = st.columns([1, 4, 1])
+            with bar_left:
+                if st.button("←", key="result_back_btn", help="Back to Home"):
+                    _reset_to_home()
+                    st.rerun()
+            with bar_mid:
+                st.markdown('<div class="nc-topbar-title">Your Need Card</div>', unsafe_allow_html=True)
+            with bar_right:
+                if st.button("?", key="help_btn"):
+                    st.session_state.show_help = not st.session_state.show_help
+
+        if st.session_state.show_help:
+            st.info(
+                "**How Need Card works**\n"
+                "- Tells you honestly if a safe self-check or waiting is enough.\n"
+                "- Flags urgent safety hazards first with zero DIY steps.\n"
+                "- Builds a neutral summary and quote checklist you can copy to any provider. "
+                "Never books services, quotes prices, or stores your text."
+            )
+
+        if st.session_state.status_notice:
+            level, msg = st.session_state.status_notice
+            if level == "warning":
+                st.warning(msg)
+            else:
+                st.info(msg)
+
+        log_bridge = BrowserLogBridge()
+        log_entries = log_bridge.load(st.session_state)
+
+        st.markdown('<span class="nc-result-scope"></span>', unsafe_allow_html=True)
+        if result.card is not None:
+            card_id = st.session_state.current_card_id or "card"
+            if card_id not in st.session_state.logged_card_ids:
+                log_event("card_shown")
+                st.session_state.logged_card_ids.add(card_id)
+
+            already_saved = card_id in st.session_state.saved_card_ids
+
+            def _save_entry(entry: HomeLogEntry) -> None:
+                log_bridge.save_entry(st.session_state, entry)
+                st.session_state.saved_card_ids.add(card_id)
+
+            render_need_card(
+                result.card,
+                card_id=card_id,
+                already_saved=already_saved,
+                on_save_log=_save_entry,
+                on_not_comfortable=lambda: _escalate_current_card(
+                    reason_note="Customer declined the self-check (not comfortable doing this).",
+                    declined_self_check=True,
+                    self_check_failed=False,
+                ),
+                on_self_check_failed=lambda: _escalate_current_card(
+                    reason_note="Customer tried the self-check and it did not fix the issue.",
+                    declined_self_check=False,
+                    self_check_failed=True,
+                ),
+            )
+        elif result.calendar_payload is not None:
+            cal = result.calendar_payload
+            title = str(cal.get("title") or "Home maintenance reminder")
+            days = int(cal.get("interval_days") or 90)
+            ics_bytes = build_ics_reminder(
+                title=title,
+                interval_days=days,
+                description=cal.get("notes"),
+            )
+            st.success(f"Your calendar reminder is ready: **{title}** (in {days} days).")
+            st.download_button(
+                label="Download calendar reminder (.ics)",
+                data=ics_bytes,
+                file_name="need-card-reminder.ics",
+                mime="text/calendar",
+                use_container_width=True,
+            )
+        elif result.log_payload is not None:
+            lp = result.log_payload
+            entry = build_log_entry(
+                summary=str(lp.get("summary") or "Home service completed"),
+                category=str(lp.get("category") or Category.OTHER.value),
+                verdict=Verdict.BOOK_PROFESSIONAL,
+            )
+            if st.button("Save this job to my home log", type="primary", use_container_width=True):
+                log_bridge.save_entry(st.session_state, entry)
+                st.success("Saved to your browser's home log.")
+                st.rerun()
+        elif result.plain_message:
+            if result.error_fallback:
+                st.warning(result.plain_message)
+            else:
+                st.info(result.plain_message)
+
+        render_home_log(
+            log_entries,
+            on_reset=lambda: log_bridge.reset(st.session_state),
+        )
+        render_footer()
+        return
+
+    # ------------------------------------------------------------------
+    # Screen 1: Home Triage Screen (+ Follow-Up Bottom Sheet overlay)
+    # ------------------------------------------------------------------
     # Unified grey top 1/3 region (top app bar + #630ED4 title + SVG illustration)
     with st.container():
         st.markdown('<span class="nc-hero-scope"></span>', unsafe_allow_html=True)
@@ -261,8 +373,10 @@ def main() -> None:
         prompt_to_run = st.session_state.auto_submit_text
         st.session_state.auto_submit_text = None
         _run_triage(prompt_to_run, allow_follow_up=True)
+        st.rerun()
     elif submitted:
         _run_triage(user_input, allow_follow_up=True)
+        st.rerun()
 
     # Friendly status/rate-limit notice
     if st.session_state.status_notice:
@@ -271,6 +385,15 @@ def main() -> None:
             st.warning(msg)
         else:
             st.info(msg)
+
+    log_bridge = BrowserLogBridge()
+    log_entries = log_bridge.load(st.session_state)
+
+    render_home_log(
+        log_entries,
+        on_reset=lambda: log_bridge.reset(st.session_state),
+    )
+    render_footer()
 
     # Single Follow-Up Question Bottom Sheet (at most 1 follow-up; sound choices use buttons)
     if st.session_state.pending_followup:
@@ -334,83 +457,6 @@ def main() -> None:
                         followup_context=(pf["question"], "Not sure / no extra details"),
                     )
                     st.rerun()
-
-    log_bridge = BrowserLogBridge()
-    log_entries = log_bridge.load(st.session_state)
-
-    # Render Result (NeedCard, standalone log/calendar tool action, or plain message)
-    result: Optional[AgentResult] = st.session_state.current_result
-    if result is not None:
-        if result.card is not None:
-            card_id = st.session_state.current_card_id or "card"
-            if card_id not in st.session_state.logged_card_ids:
-                log_event("card_shown")
-                st.session_state.logged_card_ids.add(card_id)
-
-            already_saved = card_id in st.session_state.saved_card_ids
-
-            def _save_entry(entry: HomeLogEntry) -> None:
-                log_bridge.save_entry(st.session_state, entry)
-                st.session_state.saved_card_ids.add(card_id)
-
-            render_need_card(
-                result.card,
-                card_id=card_id,
-                already_saved=already_saved,
-                on_save_log=_save_entry,
-                on_not_comfortable=lambda: _escalate_current_card(
-                    reason_note="Customer declined the self-check (not comfortable doing this).",
-                    declined_self_check=True,
-                    self_check_failed=False,
-                ),
-                on_self_check_failed=lambda: _escalate_current_card(
-                    reason_note="Customer tried the self-check and it did not fix the issue.",
-                    declined_self_check=False,
-                    self_check_failed=True,
-                ),
-            )
-
-        elif result.calendar_payload is not None:
-            cal = result.calendar_payload
-            title = str(cal.get("title") or "Home maintenance reminder")
-            days = int(cal.get("interval_days") or 90)
-            ics_bytes = build_ics_reminder(
-                title=title,
-                interval_days=days,
-                description=cal.get("notes"),
-            )
-            st.success(f"Your calendar reminder is ready: **{title}** (in {days} days).")
-            st.download_button(
-                label="Download calendar reminder (.ics)",
-                data=ics_bytes,
-                file_name="need-card-reminder.ics",
-                mime="text/calendar",
-                use_container_width=True,
-            )
-
-        elif result.log_payload is not None:
-            lp = result.log_payload
-            entry = build_log_entry(
-                summary=str(lp.get("summary") or "Home service completed"),
-                category=str(lp.get("category") or Category.OTHER.value),
-                verdict=Verdict.BOOK_PROFESSIONAL,
-            )
-            if st.button("Save this job to my home log", type="primary", use_container_width=True):
-                log_bridge.save_entry(st.session_state, entry)
-                st.success("Saved to your browser's home log.")
-                st.rerun()
-
-        elif result.plain_message:
-            if result.error_fallback:
-                st.warning(result.plain_message)
-            else:
-                st.info(result.plain_message)
-
-    render_home_log(
-        log_entries,
-        on_reset=lambda: log_bridge.reset(st.session_state),
-    )
-    render_footer()
 
 
 if __name__ == "__main__":

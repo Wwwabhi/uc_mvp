@@ -57,7 +57,7 @@ URGENCY_LABELS: dict[Urgency, str] = {
 
 GLOBAL_CSS = """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700;6..12,800&display=swap');
 
   #MainMenu, footer, header[data-testid="stHeader"] {
     visibility: hidden;
@@ -67,7 +67,21 @@ GLOBAL_CSS = """
   /* Plain white backdrop outside the phone frame on desktop */
   html, body, [data-testid="stAppViewContainer"], [data-testid="stApp"] {
     background: #FFFFFF !important;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-family: 'Nunito Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  }
+
+  [data-testid="stMainBlockContainer"] h1,
+  [data-testid="stMainBlockContainer"] h2,
+  [data-testid="stMainBlockContainer"] h3,
+  [data-testid="stMainBlockContainer"] p,
+  [data-testid="stMainBlockContainer"] span:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]):not([translate="no"]),
+  [data-testid="stMainBlockContainer"] div,
+  [data-testid="stMainBlockContainer"] label,
+  [data-testid="stMainBlockContainer"] input,
+  [data-testid="stMainBlockContainer"] textarea,
+  [data-testid="stMainBlockContainer"] button,
+  [data-testid="stMainBlockContainer"] li {
+    font-family: 'Nunito Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
   }
 
   @media (min-width: 540px) {
@@ -145,9 +159,29 @@ GLOBAL_CSS = """
     scrollbar-width: thin;
   }
 
-  /* Tighten default Streamlit vertical gaps inside the phone screen */
+  /* Consistent 8px vertical & horizontal rhythm inside the phone screen */
   [data-testid="stVerticalBlock"] {
-    gap: 0.55rem !important;
+    gap: 8px !important;
+  }
+
+  [data-testid="stHorizontalBlock"] {
+    gap: 8px !important;
+  }
+
+  [data-testid="stMarkdownContainer"] {
+    margin-bottom: 0 !important;
+  }
+
+  [data-testid="stMarkdownContainer"] p {
+    margin-bottom: 4px !important;
+  }
+
+  [data-testid="stMarkdownContainer"] p:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  [data-testid="stExpander"] {
+    margin: 0 !important;
   }
 
   /* Edge-to-edge native fit on actual phones */
@@ -184,7 +218,8 @@ GLOBAL_CSS = """
     .block-container::after {
       display: none !important;
     }
-    [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
+    [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])),
+    [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) {
       padding-top: 0.65rem !important;
     }
     .nc-spacer {
@@ -195,6 +230,8 @@ GLOBAL_CSS = """
   /* Take non-visual style/marker/localStorage slots out of flex flow so top hero & sheet sit flush */
   [data-testid="stElementContainer"]:has(style),
   [data-testid="stElementContainer"]:has(.nc-hero-scope),
+  [data-testid="stElementContainer"]:has(.nc-topbar-scope),
+  [data-testid="stElementContainer"]:has(.nc-result-scope),
   [data-testid="stElementContainer"]:has(.nc-sheet-scope),
   .st-key-nc_ls_read {
     position: absolute !important;
@@ -206,8 +243,9 @@ GLOBAL_CSS = """
     pointer-events: none !important;
   }
 
-  /* Full-bleed grey top 1/3 region ONLY (never match outer root stVerticalBlock containing form) */
-  [data-testid="stLayoutWrapper"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
+  /* Full-bleed grey top 1/3 region & sticky result top app bar ONLY */
+  [data-testid="stLayoutWrapper"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])),
+  [data-testid="stLayoutWrapper"]:has(.nc-topbar-scope):not(:has(.nc-footer)) {
     max-width: none !important;
     width: calc(100% + 2.5rem) !important;
     margin-left: -1.25rem !important;
@@ -215,17 +253,56 @@ GLOBAL_CSS = """
     overflow: visible !important;
   }
 
+  [data-testid="stLayoutWrapper"]:has(.nc-topbar-scope):not(:has(.nc-footer)) {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 20 !important;
+  }
+
+  [class*="st-key-copy_cmp_"],
+  [class*="st-key-copy_cmp_"] > div,
+  [class*="st-key-copy_cmp_"] iframe {
+    width: 100% !important;
+    max-width: 100% !important;
+    display: block !important;
+  }
+
   [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
     background: #F8F8F8 !important;
     max-width: none !important;
     width: 100% !important;
     margin: 0 !important;
-    padding: 2.75rem 1.25rem 1.45rem 1.25rem !important;
+    padding: 2.75rem 1.25rem 1.5rem 1.25rem !important;
     border-bottom: 1px solid #EFEFF4 !important;
   }
 
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) {
+    background: #F8F8F8 !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 2.75rem 1.25rem 0.75rem 1.25rem !important;
+    border-bottom: 1px solid #EFEFF4 !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) [data-testid="stHorizontalBlock"] {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  .nc-topbar-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #1A1B23;
+    text-align: center;
+    line-height: 1.2;
+  }
+
   /* Icon buttons strictly scoped by widget key */
-  .st-key-back_btn button {
+  .st-key-back_btn button,
+  .st-key-result_back_btn button {
     width: 38px !important;
     min-width: 38px !important;
     height: 38px !important;
@@ -239,7 +316,8 @@ GLOBAL_CSS = """
     box-shadow: none !important;
   }
 
-  .st-key-back_btn button:hover {
+  .st-key-back_btn button:hover,
+  .st-key-result_back_btn button:hover {
     background: #EDEDF9 !important;
   }
 
@@ -284,13 +362,13 @@ GLOBAL_CSS = """
 
   .nc-hero-wrap h1.nc-hero-title,
   h1.nc-hero-title {
-    font-family: 'Inter', sans-serif !important;
+    font-family: 'Nunito Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
     font-size: 1.9rem !important;
-    font-weight: 700 !important;
+    font-weight: 800 !important;
     line-height: 1.15 !important;
     letter-spacing: -0.4px !important;
     color: #630ED4 !important;
-    margin: 0 0 0.4rem 0 !important;
+    margin: 0 0 8px 0 !important;
     padding: 0 !important;
   }
 
@@ -442,26 +520,26 @@ GLOBAL_CSS = """
     background: #FFFFFF;
     border: 1px solid #E2E1ED;
     border-radius: 16px;
-    padding: 1rem 1.05rem;
-    margin-top: 0.65rem;
+    padding: 16px;
+    margin-top: 8px;
   }
 
   .nc-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.72rem;
+    gap: 8px;
+    padding: 6px 12px;
     border-radius: 999px;
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     font-weight: 700;
-    margin-bottom: 0.6rem;
+    margin-bottom: 8px;
   }
 
   .nc-meta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-bottom: 0.65rem;
+    gap: 8px;
+    margin-bottom: 8px;
   }
 
   .nc-chip {
@@ -469,7 +547,7 @@ GLOBAL_CSS = """
     color: #3B1E6F;
     border: 1px solid #E0E1F4;
     border-radius: 999px;
-    padding: 0.16rem 0.55rem;
+    padding: 4px 10px;
     font-size: 0.76rem;
     font-weight: 600;
   }
@@ -478,17 +556,17 @@ GLOBAL_CSS = """
     font-size: 0.96rem;
     font-weight: 600;
     color: #1A1B23;
-    line-height: 1.42;
-    margin: 0.15rem 0 0 0;
+    line-height: 1.45;
+    margin: 0;
   }
 
   .nc-safety {
     background: #FFDAD6;
     border-left: 4px solid #BA1A1A;
     color: #93000A;
-    padding: 0.7rem 0.85rem;
+    padding: 10px 12px;
     border-radius: 8px;
-    margin-top: 0.8rem;
+    margin-top: 8px;
     font-size: 0.88rem;
     line-height: 1.42;
   }
@@ -499,33 +577,33 @@ GLOBAL_CSS = """
     letter-spacing: 0.04em;
     color: #434655;
     font-weight: 700;
-    margin-top: 0.85rem;
-    margin-bottom: 0.25rem;
+    margin-top: 8px;
+    margin-bottom: 0;
   }
 
   .nc-brief-box {
     background: #F8F8F8;
     border: 1px solid #C4C5D7;
-    border-radius: 10px;
-    padding: 0.75rem 0.85rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.82rem;
+    border-radius: 12px;
+    padding: 12px;
+    font-family: 'Nunito Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 0.85rem;
     color: #1A1B23;
     white-space: pre-wrap;
     line-height: 1.48;
   }
 
   .nc-confidence {
-    margin-top: 0.8rem;
-    padding-top: 0.65rem;
+    margin-top: 8px;
+    padding-top: 12px;
     border-top: 1px solid #E2E1ED;
     font-size: 0.82rem;
     color: #434655;
   }
 
   .nc-footer {
-    margin-top: 0.75rem;
-    padding-top: 0.65rem;
+    margin-top: 8px;
+    padding-top: 12px;
     border-top: 1px solid #E2E1ED;
     font-size: 0.74rem;
     color: #434655;
@@ -603,7 +681,7 @@ GLOBAL_CSS = """
   }
 
   [data-testid="stVerticalBlock"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) {
-    gap: 0.42rem !important;
+    gap: 8px !important;
     position: relative !important;
     flex: 0 0 auto !important;
     min-height: 0 !important;
@@ -626,7 +704,7 @@ GLOBAL_CSS = """
   }
 
   .nc-sheet-header {
-    margin-bottom: 0.75rem;
+    margin-bottom: 8px;
   }
 
   .nc-sheet-eyebrow {
