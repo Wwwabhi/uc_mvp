@@ -75,6 +75,7 @@ def _init_session_state() -> None:
         "followup_answer": "",
         "current_result": None,
         "current_need_source": "",
+        "current_followup_answer": "",
         "current_card_id": None,
         "saved_card_ids": set(),
         "logged_card_ids": set(),
@@ -98,6 +99,7 @@ def _reset_to_home() -> None:
     st.session_state.pending_followup = None
     st.session_state.current_result = None
     st.session_state.current_need_source = ""
+    st.session_state.current_followup_answer = ""
     st.session_state.current_card_id = None
     st.session_state.status_notice = None
     st.session_state.auto_submit_text = None
@@ -173,6 +175,7 @@ def _run_triage(
     st.session_state.pending_followup = None
     st.session_state.current_result = result
     st.session_state.current_need_source = cleaned
+    st.session_state.current_followup_answer = str(followup_context[1]) if followup_context else ""
     st.session_state.current_card_id = c_key[:12]
 
 
@@ -322,6 +325,23 @@ def main() -> None:
         log_entries = log_bridge.load(st.session_state)
 
         st.markdown('<span class="nc-result-scope"></span>', unsafe_allow_html=True)
+        if st.session_state.current_need_source:
+            followup_chip = ""
+            if st.session_state.current_followup_answer:
+                followup_chip = (
+                    '<div class="nc-question-followup">'
+                    f"Detail: {html.escape(st.session_state.current_followup_answer)}"
+                    "</div>"
+                )
+            st.markdown(
+                '<div class="nc-question-card">'
+                '<div class="nc-question-eyebrow">Your question</div>'
+                f'<div class="nc-question-text">{html.escape(st.session_state.current_need_source)}</div>'
+                f"{followup_chip}"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
         if result.card is not None:
             card_id = st.session_state.current_card_id or "card"
             if card_id not in st.session_state.logged_card_ids:

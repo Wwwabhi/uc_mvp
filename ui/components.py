@@ -132,6 +132,7 @@ def render_need_card(
             st.code(card.provider_brief, language=None)
 
     if card.quote_checklist:
+        st.markdown('<div class="nc-section-gap"></div>', unsafe_allow_html=True)
         with st.expander("What a clear quote should include", expanded=True):
             qc = card.quote_checklist
             st.markdown(

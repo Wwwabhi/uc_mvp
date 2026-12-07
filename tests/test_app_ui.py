@@ -105,6 +105,9 @@ def test_app_example_chip_flow_renders_need_card_and_helpful_buttons() -> None:
         ac_chip.click().run()
         assert not at.exception
         markdown_text = "\n".join(el.value for el in at.markdown)
+        assert "Your question" in markdown_text
+        assert "My AC is making a noise and not cooling." in markdown_text
+        assert markdown_text.index("Your question") < markdown_text.index("Book a professional")
         assert "Book a professional" in markdown_text
         assert "AC may have a dusty filter" in markdown_text
         button_labels = [b.label for b in at.button]
@@ -174,4 +177,7 @@ def test_app_sound_buttons_and_not_comfortable_handoff() -> None:
         not_comfort_btn.click().run()
         assert not at.exception
         markdown_text = "\n".join(el.value for el in at.markdown)
+        assert "Your question" in markdown_text
+        assert "My AC is making a noise and not cooling." in markdown_text
+        assert markdown_text.index("Your question") < markdown_text.index("Book a professional")
         assert "Book a professional" in markdown_text

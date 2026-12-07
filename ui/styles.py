@@ -516,12 +516,49 @@ GLOBAL_CSS = """
     min-height: 24px;
   }
 
+  .nc-question-card {
+    background: #F8F8F8;
+    border: 1px solid #E2E1ED;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+  }
+
+  .nc-question-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #630ED4;
+    margin-bottom: 4px;
+  }
+
+  .nc-question-text {
+    font-size: 0.94rem;
+    font-weight: 600;
+    line-height: 1.42;
+    color: #1A1B23;
+  }
+
+  .nc-question-followup {
+    display: inline-block;
+    margin-top: 8px;
+    background: #F3F2FE;
+    color: #3B1E6F;
+    border: 1px solid #E0E1F4;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
   .nc-card {
     background: #FFFFFF;
     border: 1px solid #E2E1ED;
     border-radius: 16px;
     padding: 16px;
-    margin-top: 8px;
+    margin-top: 4px;
   }
 
   .nc-badge {
@@ -577,8 +614,12 @@ GLOBAL_CSS = """
     letter-spacing: 0.04em;
     color: #434655;
     font-weight: 700;
-    margin-top: 8px;
+    margin-top: 20px;
     margin-bottom: 0;
+  }
+
+  .nc-section-gap {
+    height: 8px;
   }
 
   .nc-brief-box {
@@ -594,16 +635,16 @@ GLOBAL_CSS = """
   }
 
   .nc-confidence {
-    margin-top: 8px;
-    padding-top: 12px;
+    margin-top: 20px;
+    padding-top: 16px;
     border-top: 1px solid #E2E1ED;
     font-size: 0.82rem;
     color: #434655;
   }
 
   .nc-footer {
-    margin-top: 8px;
-    padding-top: 12px;
+    margin-top: 20px;
+    padding-top: 14px;
     border-top: 1px solid #E2E1ED;
     font-size: 0.74rem;
     color: #434655;
