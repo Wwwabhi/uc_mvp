@@ -114,6 +114,7 @@ def _init_session_state() -> None:
         "status_notice": None,
         "auto_submit_text": None,
         "pending_job": None,
+        "show_exit_feedback": False,
         "show_help": False,
     }
     for key, value in defaults.items():
@@ -131,6 +132,7 @@ def _reset_to_home() -> None:
     st.session_state.status_notice = None
     st.session_state.auto_submit_text = None
     st.session_state.pending_job = None
+    st.session_state.show_exit_feedback = False
     st.session_state.show_help = False
 
 
@@ -324,7 +326,15 @@ def main() -> None:
             bar_left, bar_mid, bar_right = st.columns([1, 4, 1])
             with bar_left:
                 if st.button("←", key="result_back_btn", help="Back to Home"):
-                    _reset_to_home()
+                    card_id = st.session_state.current_card_id or "card"
+                    already_voted = (
+                        result.card is None
+                        or st.session_state.get(f"helpful_vote_{card_id}") is not None
+                    )
+                    if already_voted:
+                        _reset_to_home()
+                    else:
+                        st.session_state.show_exit_feedback = True
                     st.rerun()
             with bar_mid:
                 st.markdown('<div class="nc-topbar-title">Your Need Card</div>', unsafe_allow_html=True)
@@ -436,6 +446,44 @@ def main() -> None:
             on_reset=lambda: log_bridge.reset(st.session_state),
         )
         render_footer()
+
+        if st.session_state.show_exit_feedback and result.card is not None:
+            card_id = st.session_state.current_card_id or "card"
+            helpful_key = f"helpful_vote_{card_id}"
+            st.markdown('<div class="nc-sheet-backdrop"></div>', unsafe_allow_html=True)
+            with st.container():
+                st.markdown('<span class="nc-sheet-scope"></span>', unsafe_allow_html=True)
+                st.markdown('<div class="nc-sheet-handle"></div>', unsafe_allow_html=True)
+                hdr_left, hdr_right = st.columns([6, 1])
+                with hdr_left:
+                    st.markdown(
+                        '<div class="nc-sheet-header">'
+                        '<div class="nc-sheet-eyebrow">Quick feedback</div>'
+                        '<div class="nc-sheet-question">Was this helpful?</div>'
+                        "</div>",
+                        unsafe_allow_html=True,
+                    )
+                with hdr_right:
+                    if st.button("✕", key="close_sheet_btn", help="Skip and go back"):
+                        _reset_to_home()
+                        st.rerun()
+
+                col_fb1, col_fb2 = st.columns(2)
+                with col_fb1:
+                    if st.button("Helpful", key="sheet_helpful_yes", use_container_width=True):
+                        st.session_state[helpful_key] = "yes"
+                        log_event("helpful_yes")
+                        _reset_to_home()
+                        st.rerun()
+                with col_fb2:
+                    if st.button("Not helpful", key="sheet_helpful_no", use_container_width=True):
+                        st.session_state[helpful_key] = "no"
+                        log_event("helpful_no")
+                        _reset_to_home()
+                        st.rerun()
+                if st.button("Skip and go back", key="sheet_helpful_skip", use_container_width=True):
+                    _reset_to_home()
+                    st.rerun()
         return
 
     # ------------------------------------------------------------------

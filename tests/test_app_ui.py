@@ -118,6 +118,12 @@ def test_app_example_chip_flow_renders_need_card_and_helpful_buttons() -> None:
         back_btn = next(b for b in at.button if b.key == "result_back_btn")
         back_btn.click().run()
         assert not at.exception
+        # Before voting, clicking back opens the "Was this helpful?" bottom sheet
+        assert any(b.key == "sheet_helpful_yes" for b in at.button)
+        assert any(b.key == "sheet_helpful_no" for b in at.button)
+        sheet_yes = next(b for b in at.button if b.key == "sheet_helpful_yes")
+        sheet_yes.click().run()
+        assert not at.exception
         assert any(b.label == "AC noise" for b in at.button)
 
 
@@ -147,6 +153,9 @@ def test_render_loading_screen_markup_contains_message_and_appliances() -> None:
     assert len(captured) == 1
     body = captured[0]
     assert "We are finding the best possible solution for you" in body
+    assert "Checking safety, quick home checks" not in body
+    assert "nc-morph-halo" not in body
+    assert "nc-loading-dots" not in body
     assert "nc-appliance-1" in body
     assert "nc-appliance-4" in body
 

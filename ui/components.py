@@ -122,7 +122,7 @@ def render_need_card(
                     st.rerun()
 
     if card.provider_brief:
-        st.markdown('<div class="nc-section-title">Provider brief (paste-ready)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="nc-section-title nc-section-title--spaced">Provider brief (paste-ready)</div>', unsafe_allow_html=True)
         st.markdown(
             f'<div class="nc-brief-box">{html.escape(card.provider_brief)}</div>',
             unsafe_allow_html=True,
@@ -149,7 +149,7 @@ def render_need_card(
             )
 
     if card.questions_to_ask:
-        st.markdown('<div class="nc-section-title">Questions to ask any provider</div>', unsafe_allow_html=True)
+        st.markdown('<div class="nc-section-title nc-section-title--spaced">Questions to ask any provider</div>', unsafe_allow_html=True)
         for question in card.questions_to_ask:
             st.markdown(f"- {question}")
 
@@ -173,7 +173,7 @@ def render_need_card(
     show_cal_btn = _should_show_calendar(card)
 
     if show_log_btn or show_cal_btn:
-        st.markdown('<div class="nc-section-title">Save or set a reminder (stays on your device)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="nc-section-title nc-section-title--spaced">Save or set a reminder (stays on your device)</div>', unsafe_allow_html=True)
 
         chosen_days: Optional[int] = card.calendar_interval_days
         if show_cal_btn:
@@ -219,7 +219,7 @@ def render_need_card(
 
     # Item 3: "Was this helpful?" on every card
     helpful_key = f"helpful_vote_{card_id}"
-    st.markdown('<div class="nc-section-title">Was this helpful?</div>', unsafe_allow_html=True)
+    st.markdown('<div class="nc-section-title nc-section-title--spaced">Was this helpful?</div>', unsafe_allow_html=True)
     vote = st.session_state.get(helpful_key)
     if vote is not None:
         st.caption("Thanks for your feedback!")
@@ -272,7 +272,6 @@ def render_loading_screen() -> None:
         [
             '<div class="nc-loading-screen" role="status" aria-live="polite">',
             '<div class="nc-morph-stage" aria-hidden="true">',
-            '<div class="nc-morph-halo"></div>',
             '<div class="nc-appliance nc-appliance-1">',
             '<svg viewBox="0 0 96 96" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">',
             '<rect x="12" y="24" width="72" height="34" rx="10" fill="#F3F2FE" stroke="#630ED4" stroke-width="3"/>',
@@ -311,8 +310,6 @@ def render_loading_screen() -> None:
             "</div>",
             "</div>",
             '<div class="nc-loading-title">We are finding the best possible solution for you</div>',
-            '<div class="nc-loading-sub">Checking safety, quick home checks, and next steps...</div>',
-            '<div class="nc-loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>',
             "</div>",
         ]
     )

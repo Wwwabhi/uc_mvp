@@ -618,6 +618,10 @@ GLOBAL_CSS = """
     margin-bottom: 0;
   }
 
+  .nc-section-title--spaced {
+    margin-top: 32px;
+  }
+
   .nc-section-gap {
     height: 8px;
   }
@@ -671,11 +675,18 @@ GLOBAL_CSS = """
 
   [data-testid="stMainBlockContainer"]:has(.nc-sheet-scope) > div,
   [data-testid="stMainBlockContainer"]:has(.nc-sheet-scope) > div > *,
-  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-sheet-scope) {
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-sheet-scope),
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):has(.nc-sheet-scope) {
     position: static !important;
   }
 
-  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-sheet-scope) > *:not(:has(.nc-sheet-backdrop)):not(:has(.nc-sheet-scope)) {
+  [data-testid="stMainBlockContainer"]:has(.nc-sheet-scope) [data-testid="stLayoutWrapper"]:has(.nc-topbar-scope) {
+    position: static !important;
+    z-index: 1 !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):has(.nc-sheet-scope) > *:not(:has(.nc-sheet-backdrop)):not(:has(.nc-sheet-scope)),
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):has(.nc-sheet-scope) > *:not(:has(.nc-sheet-backdrop)):not(:has(.nc-sheet-scope)) {
     filter: blur(3px) brightness(0.78) !important;
     pointer-events: none !important;
     transition: filter 160ms ease !important;
@@ -702,7 +713,7 @@ GLOBAL_CSS = """
     -webkit-backdrop-filter: blur(5px);
   }
 
-  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) {
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)):not(:has(.nc-topbar-scope)) {
     position: absolute !important;
     left: 0 !important;
     right: 0 !important;
@@ -721,7 +732,7 @@ GLOBAL_CSS = """
     animation: ncSheetSlideUp 200ms cubic-bezier(0.2, 0, 0, 1) !important;
   }
 
-  [data-testid="stVerticalBlock"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) {
+  [data-testid="stVerticalBlock"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)):not(:has(.nc-topbar-scope)) {
     gap: 8px !important;
     position: relative !important;
     flex: 0 0 auto !important;
@@ -729,11 +740,30 @@ GLOBAL_CSS = """
     height: auto !important;
   }
 
-  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) [data-testid="stHorizontalBlock"]:has(.st-key-close_sheet_btn) {
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)):not(:has(.nc-topbar-scope)) [data-testid="stHorizontalBlock"] {
     flex-direction: row !important;
     flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)):not(:has(.nc-topbar-scope)) [data-testid="stHorizontalBlock"]:has(.st-key-close_sheet_btn) {
     align-items: flex-start !important;
-    gap: 0.5rem !important;
+  }
+
+  .st-key-sheet_helpful_skip button {
+    border: none !important;
+    background: transparent !important;
+    color: #434655 !important;
+    font-size: 0.82rem !important;
+    font-weight: 600 !important;
+    min-height: 34px !important;
+    padding: 4px 8px !important;
+  }
+
+  .st-key-sheet_helpful_skip button:hover {
+    color: #630ED4 !important;
+    background: #F3F2FE !important;
   }
 
   .nc-sheet-handle {
@@ -788,7 +818,7 @@ GLOBAL_CSS = """
     color: #1A1B23 !important;
   }
 
-  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) [class*="st-key-sound_opt_"] button {
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)):not(:has(.nc-topbar-scope)) [class*="st-key-sound_opt_"] button {
     min-height: 42px !important;
     padding: 0.4rem 0.75rem !important;
     border-radius: 12px !important;
@@ -799,7 +829,7 @@ GLOBAL_CSS = """
     font-weight: 600 !important;
   }
 
-  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) [class*="st-key-sound_opt_"] button:hover {
+  [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)):not(:has(.nc-topbar-scope)) [class*="st-key-sound_opt_"] button:hover {
     border-color: #630ED4 !important;
     background: #F3F2FE !important;
     color: #630ED4 !important;
@@ -814,7 +844,7 @@ GLOBAL_CSS = """
       position: fixed;
       inset: 0;
     }
-    [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)) {
+    [data-testid="stLayoutWrapper"]:has(.nc-sheet-scope):not(:has(.nc-hero-scope)):not(:has(.nc-topbar-scope)) {
       position: fixed !important;
       left: 0 !important;
       right: 0 !important;
@@ -853,28 +883,6 @@ GLOBAL_CSS = """
     }
   }
 
-  @keyframes ncHaloPulse {
-    0%, 100% {
-      transform: scale(0.92);
-      opacity: 0.8;
-    }
-    50% {
-      transform: scale(1.08);
-      opacity: 1;
-    }
-  }
-
-  @keyframes ncDotBounce {
-    0%, 80%, 100% {
-      transform: translateY(0);
-      opacity: 0.35;
-    }
-    40% {
-      transform: translateY(-5px);
-      opacity: 1;
-    }
-  }
-
   [data-testid="stMainBlockContainer"]:has(.nc-loading-screen) > div,
   .block-container:has(.nc-loading-screen) > div {
     overflow: hidden !important;
@@ -906,32 +914,24 @@ GLOBAL_CSS = """
     inset: 0;
     width: 100%;
     height: 100%;
-    background: linear-gradient(180deg, #F8F8F8 0%, #FFFFFF 36%, #FFFFFF 100%);
+    background: #FFFFFF;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 56px 28px 40px 28px;
+    padding: 32px 28px;
     text-align: center;
     gap: 12px;
   }
 
   .nc-morph-stage {
     position: relative;
-    width: 124px;
-    height: 124px;
+    width: 96px;
+    height: 96px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 8px;
-  }
-
-  .nc-morph-halo {
-    position: absolute;
-    inset: 0;
-    border-radius: 9999px;
-    background: radial-gradient(circle, #EFEAFE 0%, rgba(243, 242, 254, 0.5) 55%, rgba(255, 255, 255, 0) 75%);
-    animation: ncHaloPulse 2.4s ease-in-out infinite;
+    margin: 0 auto;
   }
 
   .nc-appliance {
@@ -967,37 +967,8 @@ GLOBAL_CSS = """
     line-height: 1.38;
     color: #1A1B23;
     max-width: 268px;
-  }
-
-  .nc-loading-sub {
-    font-size: 0.84rem;
-    font-weight: 500;
-    line-height: 1.4;
-    color: #434655;
-    max-width: 256px;
-  }
-
-  .nc-loading-dots {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-  }
-
-  .nc-loading-dots span {
-    width: 7px;
-    height: 7px;
-    border-radius: 9999px;
-    background: #630ED4;
-    animation: ncDotBounce 1.2s ease-in-out infinite;
-  }
-
-  .nc-loading-dots span:nth-child(2) {
-    animation-delay: 0.18s;
-  }
-
-  .nc-loading-dots span:nth-child(3) {
-    animation-delay: 0.36s;
+    margin: 0 auto;
+    text-align: center;
   }
 
   @media (max-width: 539px) {
