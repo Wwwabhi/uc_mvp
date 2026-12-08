@@ -701,11 +701,18 @@ GLOBAL_CSS = """
   }
 
   /* Clean single-border textarea matching outline-variant #C4C5D7 & 16px radius */
+  [data-testid="stTextArea"] > div,
+  [data-testid="stTextArea"] div,
+  [data-testid="stTextAreaRootElement"],
   [data-testid="stTextArea"] [data-baseweb="textarea"],
   [data-testid="stTextArea"] [data-baseweb="base-input"] {
     border: none !important;
+    border-width: 0 !important;
+    border-style: none !important;
+    outline: none !important;
     background: transparent !important;
     box-shadow: none !important;
+    border-radius: 16px !important;
   }
 
   [data-testid="stTextArea"] textarea {
