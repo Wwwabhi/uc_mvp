@@ -548,17 +548,17 @@ def main() -> None:
                 st.session_state.pending_followup = None
                 st.session_state.auto_submit_text = chip_prompt
 
-    # Bottom Input Form
+    # Bottom Input Form (inline send icon inside textarea; no separate bottom CTA bar)
     with st.form("need_input_form", clear_on_submit=False):
         user_input = st.text_area(
             "What needs fixing?",
             label_visibility="collapsed",
             key="need_text",
             max_chars=MAX_INPUT_CHARS,
-            height=92,
+            height=96,
             placeholder="e.g., My AC is making a noise and not cooling since yesterday",
         )
-        submitted = st.form_submit_button("Get my Need Card", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("", icon=":material/arrow_upward:", type="primary")
 
     if st.session_state.auto_submit_text:
         prompt_to_run = st.session_state.auto_submit_text

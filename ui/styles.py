@@ -691,6 +691,15 @@ GLOBAL_CSS = """
     background: transparent !important;
   }
 
+  [data-testid="stForm"]:has(textarea) [data-testid="stVerticalBlock"] {
+    position: relative !important;
+    gap: 0 !important;
+  }
+
+  [data-testid="stForm"]:has(textarea) [data-testid="InputInstructions"] {
+    display: none !important;
+  }
+
   /* Clean single-border textarea matching outline-variant #C4C5D7 & 16px radius */
   [data-testid="stTextArea"] [data-baseweb="textarea"],
   [data-testid="stTextArea"] [data-baseweb="base-input"] {
@@ -707,7 +716,8 @@ GLOBAL_CSS = """
     color: #1A1B23 !important;
     font-size: 14px !important;
     line-height: 20px !important;
-    padding: 0.85rem 1rem !important;
+    padding: 0.85rem 3.1rem 0.85rem 1rem !important;
+    resize: none !important;
   }
 
   [data-testid="stTextArea"] textarea::placeholder {
@@ -720,9 +730,53 @@ GLOBAL_CSS = """
     box-shadow: 0 0 0 1px #630ED4 !important;
   }
 
-  /* Primary dark charcoal CTA button matching inverse-surface #2E3039 */
-  [data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"],
-  [data-testid="stFormSubmitButton"] > button {
+  /* Inline send icon tucked inside bottom-right of textarea (no separate bottom CTA) */
+  [data-testid="stForm"]:has(textarea) [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]) {
+    position: absolute !important;
+    right: 10px !important;
+    bottom: 10px !important;
+    width: 32px !important;
+    height: 32px !important;
+    margin: 0 !important;
+    z-index: 5 !important;
+  }
+
+  [data-testid="stForm"]:has(textarea) [data-testid="stFormSubmitButton"] {
+    display: flex !important;
+    justify-content: flex-end !important;
+  }
+
+  [data-testid="stForm"]:has(textarea) [data-testid="stFormSubmitButton"] > button,
+  [data-testid="stForm"]:has(textarea) [data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"] {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 9999px !important;
+    background: #630ED4 !important;
+    color: #FFFFFF !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    box-shadow: none !important;
+  }
+
+  [data-testid="stForm"]:has(textarea) [data-testid="stFormSubmitButton"] > button:hover {
+    background: #4F0BA9 !important;
+  }
+
+  [data-testid="stForm"]:has(textarea) [data-testid="stFormSubmitButton"] [data-testid="stIconMaterial"] {
+    font-size: 18px !important;
+    line-height: 1 !important;
+    color: #FFFFFF !important;
+  }
+
+  /* Primary dark charcoal CTA button for follow-up modal form */
+  [data-testid="stForm"]:not(:has(textarea)) [data-testid="stFormSubmitButton"] > button[kind="primaryFormSubmit"],
+  [data-testid="stForm"]:not(:has(textarea)) [data-testid="stFormSubmitButton"] > button {
     background: #2E3039 !important;
     color: #FFFFFF !important;
     border: none !important;
@@ -733,7 +787,7 @@ GLOBAL_CSS = """
     box-shadow: none !important;
   }
 
-  [data-testid="stFormSubmitButton"] > button:hover {
+  [data-testid="stForm"]:not(:has(textarea)) [data-testid="stFormSubmitButton"] > button:hover {
     background: #1A1B23 !important;
   }
 
