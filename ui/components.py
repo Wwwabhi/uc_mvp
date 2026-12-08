@@ -85,54 +85,59 @@ def render_need_card(
     )
 
     if card.first_checks and card.verdict != Verdict.URGENT_PROFESSIONAL:
-        st.markdown('<div class="nc-section-title">What to check first</div>', unsafe_allow_html=True)
-        for idx, step in enumerate(card.first_checks, start=1):
-            st.markdown(f"**{idx}.** {step}")
+        with st.container():
+            st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
+            st.markdown('<div class="nc-section-title">What to check first</div>', unsafe_allow_html=True)
+            for idx, step in enumerate(card.first_checks, start=1):
+                st.markdown(f"**{idx}.** {step}")
 
-        # Item 2: "I'm not comfortable doing this" under checks for self_check_first
-        if card.verdict == Verdict.SELF_CHECK_FIRST and on_not_comfortable is not None:
-            if st.button(
-                "I'm not comfortable doing this",
-                key=f"not_comfortable_{card_id}",
-                use_container_width=True,
-            ):
-                log_event("not_comfortable")
-                on_not_comfortable()
-                st.rerun()
+            # Item 2: "I'm not comfortable doing this" under checks for self_check_first
+            if card.verdict == Verdict.SELF_CHECK_FIRST and on_not_comfortable is not None:
+                if st.button(
+                    "I'm not comfortable doing this",
+                    key=f"not_comfortable_{card_id}",
+                    use_container_width=True,
+                ):
+                    log_event("not_comfortable")
+                    on_not_comfortable()
+                    st.rerun()
 
     # Item 3: "Did that fix it?" after a self_check_first card
     fixed_state_key = f"self_check_outcome_{card_id}"
     if card.verdict == Verdict.SELF_CHECK_FIRST:
-        st.markdown('<div class="nc-section-title">Did that fix it?</div>', unsafe_allow_html=True)
-        outcome = st.session_state.get(fixed_state_key)
-        if outcome == "fixed":
-            st.success("Glad that worked! Thanks for letting us know. You can save this to your home log below.")
-        else:
-            col_yes, col_no = st.columns(2)
-            with col_yes:
-                if st.button("Yes", key=f"fixed_yes_{card_id}", use_container_width=True):
-                    st.session_state[fixed_state_key] = "fixed"
-                    log_event("self_check_fixed")
-                    st.rerun()
-            with col_no:
-                if st.button("No", key=f"fixed_no_{card_id}", use_container_width=True):
-                    log_event("self_check_failed")
-                    if on_self_check_failed is not None:
-                        on_self_check_failed()
-                    st.rerun()
+        with st.container():
+            st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
+            st.markdown('<div class="nc-section-title">Did that fix it?</div>', unsafe_allow_html=True)
+            outcome = st.session_state.get(fixed_state_key)
+            if outcome == "fixed":
+                st.success("Glad that worked! Thanks for letting us know. You can save this to your home log below.")
+            else:
+                col_yes, col_no = st.columns(2)
+                with col_yes:
+                    if st.button("Yes", key=f"fixed_yes_{card_id}", use_container_width=True):
+                        st.session_state[fixed_state_key] = "fixed"
+                        log_event("self_check_fixed")
+                        st.rerun()
+                with col_no:
+                    if st.button("No", key=f"fixed_no_{card_id}", use_container_width=True):
+                        log_event("self_check_failed")
+                        if on_self_check_failed is not None:
+                            on_self_check_failed()
+                        st.rerun()
 
     if card.provider_brief:
-        st.markdown('<div class="nc-section-title nc-section-title--spaced">Provider brief (paste-ready)</div>', unsafe_allow_html=True)
-        st.markdown(
-            f'<div class="nc-brief-box">{html.escape(card.provider_brief)}</div>',
-            unsafe_allow_html=True,
-        )
-        render_copy_button(card.provider_brief, button_key=card_id)
-        with st.expander("Or copy manually", expanded=False):
-            st.code(card.provider_brief, language=None)
+        with st.container():
+            st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
+            st.markdown('<div class="nc-section-title">Provider brief (paste-ready)</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="nc-brief-box">{html.escape(card.provider_brief)}</div>',
+                unsafe_allow_html=True,
+            )
+            render_copy_button(card.provider_brief, button_key=card_id)
+            with st.expander("Or copy manually", expanded=False):
+                st.code(card.provider_brief, language=None)
 
     if card.quote_checklist:
-        st.markdown('<div class="nc-section-gap"></div>', unsafe_allow_html=True)
         with st.expander("What a clear quote should include", expanded=True):
             qc = card.quote_checklist
             st.markdown(
@@ -149,9 +154,11 @@ def render_need_card(
             )
 
     if card.questions_to_ask:
-        st.markdown('<div class="nc-section-title nc-section-title--spaced">Questions to ask any provider</div>', unsafe_allow_html=True)
-        for question in card.questions_to_ask:
-            st.markdown(f"- {question}")
+        with st.container():
+            st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
+            st.markdown('<div class="nc-section-title">Questions to ask any provider</div>', unsafe_allow_html=True)
+            for question in card.questions_to_ask:
+                st.markdown(f"- {question}")
 
     st.markdown(
         f"""
@@ -173,68 +180,72 @@ def render_need_card(
     show_cal_btn = _should_show_calendar(card)
 
     if show_log_btn or show_cal_btn:
-        st.markdown('<div class="nc-section-title nc-section-title--spaced">Save or set a reminder (stays on your device)</div>', unsafe_allow_html=True)
+        with st.container():
+            st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
+            st.markdown('<div class="nc-section-title">Save or set a reminder (stays on your device)</div>', unsafe_allow_html=True)
 
-        chosen_days: Optional[int] = card.calendar_interval_days
-        if show_cal_btn:
-            default_days = card.calendar_interval_days or 180
-            default_label = min(
-                INTERVAL_OPTIONS.keys(),
-                key=lambda lbl: abs(INTERVAL_OPTIONS[lbl] - default_days),
-            )
-            chosen_label = st.selectbox(
-                "Next due reminder interval",
-                options=list(INTERVAL_OPTIONS.keys()),
-                index=list(INTERVAL_OPTIONS.keys()).index(default_label),
-                key=f"cal_interval_{card_id}",
-            )
-            chosen_days = INTERVAL_OPTIONS[chosen_label]
-
-        col1, col2 = st.columns(2)
-        if show_log_btn:
-            with col1:
-                if already_saved:
-                    st.success("Saved to home log")
-                elif st.button("Save to my home log", key=f"save_log_{card_id}", use_container_width=True):
-                    entry = entry_from_card(card, interval_days=chosen_days)
-                    on_save_log(entry)
-                    st.rerun()
-
-        if show_cal_btn and chosen_days:
-            with col2:
-                title = card.calendar_title or f"{card.category.value} check-in"
-                ics_bytes = build_ics_reminder(
-                    title=title,
-                    interval_days=chosen_days,
-                    description=card.need_summary,
+            chosen_days: Optional[int] = card.calendar_interval_days
+            if show_cal_btn:
+                default_days = card.calendar_interval_days or 180
+                default_label = min(
+                    INTERVAL_OPTIONS.keys(),
+                    key=lambda lbl: abs(INTERVAL_OPTIONS[lbl] - default_days),
                 )
-                st.download_button(
-                    label="Add to calendar (.ics)",
-                    data=ics_bytes,
-                    file_name="need-card-reminder.ics",
-                    mime="text/calendar",
-                    key=f"dl_ics_{card_id}",
-                    use_container_width=True,
+                chosen_label = st.selectbox(
+                    "Next due reminder interval",
+                    options=list(INTERVAL_OPTIONS.keys()),
+                    index=list(INTERVAL_OPTIONS.keys()).index(default_label),
+                    key=f"cal_interval_{card_id}",
                 )
+                chosen_days = INTERVAL_OPTIONS[chosen_label]
+
+            col1, col2 = st.columns(2)
+            if show_log_btn:
+                with col1:
+                    if already_saved:
+                        st.success("Saved to home log")
+                    elif st.button("Save to my home log", key=f"save_log_{card_id}", use_container_width=True):
+                        entry = entry_from_card(card, interval_days=chosen_days)
+                        on_save_log(entry)
+                        st.rerun()
+
+            if show_cal_btn and chosen_days:
+                with col2:
+                    title = card.calendar_title or f"{card.category.value} check-in"
+                    ics_bytes = build_ics_reminder(
+                        title=title,
+                        interval_days=chosen_days,
+                        description=card.need_summary,
+                    )
+                    st.download_button(
+                        label="Add to calendar (.ics)",
+                        data=ics_bytes,
+                        file_name="need-card-reminder.ics",
+                        mime="text/calendar",
+                        key=f"dl_ics_{card_id}",
+                        use_container_width=True,
+                    )
 
     # Item 3: "Was this helpful?" on every card
     helpful_key = f"helpful_vote_{card_id}"
-    st.markdown('<div class="nc-section-title nc-section-title--spaced">Was this helpful?</div>', unsafe_allow_html=True)
-    vote = st.session_state.get(helpful_key)
-    if vote is not None:
-        st.caption("Thanks for your feedback!")
-    else:
-        col_h1, col_h2 = st.columns(2)
-        with col_h1:
-            if st.button("Helpful", key=f"helpful_yes_{card_id}", use_container_width=True):
-                st.session_state[helpful_key] = "yes"
-                log_event("helpful_yes")
-                st.rerun()
-        with col_h2:
-            if st.button("Not helpful", key=f"helpful_no_{card_id}", use_container_width=True):
-                st.session_state[helpful_key] = "no"
-                log_event("helpful_no")
-                st.rerun()
+    with st.container():
+        st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
+        st.markdown('<div class="nc-section-title">Was this helpful?</div>', unsafe_allow_html=True)
+        vote = st.session_state.get(helpful_key)
+        if vote is not None:
+            st.caption("Thanks for your feedback!")
+        else:
+            col_h1, col_h2 = st.columns(2)
+            with col_h1:
+                if st.button("Helpful", key=f"helpful_yes_{card_id}", use_container_width=True):
+                    st.session_state[helpful_key] = "yes"
+                    log_event("helpful_yes")
+                    st.rerun()
+            with col_h2:
+                if st.button("Not helpful", key=f"helpful_no_{card_id}", use_container_width=True):
+                    st.session_state[helpful_key] = "no"
+                    log_event("helpful_no")
+                    st.rerun()
 
 
 def render_home_log(entries: list[HomeLogEntry], on_reset: Callable[[], None]) -> None:

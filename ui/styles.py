@@ -57,7 +57,7 @@ URGENCY_LABELS: dict[Urgency, str] = {
 
 GLOBAL_CSS = """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700;6..12,800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700;6..12,800&display=swap');
 
   #MainMenu, footer, header[data-testid="stHeader"] {
     visibility: hidden;
@@ -220,7 +220,26 @@ GLOBAL_CSS = """
     }
     [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])),
     [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) {
-      padding-top: 0.65rem !important;
+      padding-top: 0.85rem !important;
+      padding-left: 1.1rem !important;
+      padding-right: 1.1rem !important;
+    }
+    [data-testid="stLayoutWrapper"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])),
+    [data-testid="stLayoutWrapper"]:has(.nc-topbar-scope):not(:has(.nc-footer)) {
+      width: calc(100% + 1.8rem) !important;
+      margin-left: -0.9rem !important;
+      margin-right: -0.9rem !important;
+    }
+    [data-testid="stHorizontalBlock"]:has(.st-key-chip_0) {
+      width: calc(100% + 1.8rem) !important;
+      margin-left: -0.9rem !important;
+      margin-right: -0.9rem !important;
+      padding-left: 0.9rem !important;
+      padding-right: 0.9rem !important;
+    }
+    [data-testid="stAppViewContainer"]:has(.nc-result-scope),
+    [data-testid="stApp"]:has(.nc-result-scope) {
+      background: #F4F4F7 !important;
     }
     .nc-spacer {
       min-height: 64px !important;
@@ -232,6 +251,7 @@ GLOBAL_CSS = """
   [data-testid="stElementContainer"]:has(.nc-hero-scope),
   [data-testid="stElementContainer"]:has(.nc-topbar-scope),
   [data-testid="stElementContainer"]:has(.nc-result-scope),
+  [data-testid="stElementContainer"]:has(.nc-block-card),
   [data-testid="stElementContainer"]:has(.nc-sheet-scope),
   .st-key-nc_ls_read {
     position: absolute !important;
@@ -268,21 +288,116 @@ GLOBAL_CSS = """
   }
 
   [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) {
-    background: #F8F8F8 !important;
+    background: #F9F9FB !important;
     max-width: none !important;
     width: 100% !important;
+    min-height: 236px !important;
     margin: 0 !important;
-    padding: 2.75rem 1.25rem 1.5rem 1.25rem !important;
-    border-bottom: 1px solid #EFEFF4 !important;
+    padding: 2.75rem 1.25rem 1.35rem 1.25rem !important;
+    border-bottom: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) [data-testid="stHorizontalBlock"] {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child,
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child,
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child,
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-hero-scope):not(:has([data-testid="stForm"])) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2),
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+
+  /* Compact help alert so toggling Help fits inside the phone frame without scrolling */
+  [data-testid="stMainBlockContainer"] [data-testid="stAlert"] {
+    padding: 0.48rem 0.75rem !important;
+    border-radius: 12px !important;
+    margin: 0 !important;
+  }
+
+  [data-testid="stMainBlockContainer"] [data-testid="stAlert"] p,
+  [data-testid="stMainBlockContainer"] [data-testid="stAlert"] li {
+    font-size: 0.75rem !important;
+    line-height: 1.3 !important;
+    margin-bottom: 2px !important;
+  }
+
+  [data-testid="stMainBlockContainer"] [data-testid="stAlert"] ul {
+    margin: 2px 0 0 0 !important;
+    padding-left: 1rem !important;
   }
 
   [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) {
-    background: #F8F8F8 !important;
+    background: #FFFFFF !important;
     max-width: none !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 2.75rem 1.25rem 0.75rem 1.25rem !important;
-    border-bottom: 1px solid #EFEFF4 !important;
+    border-bottom: 1px solid #E8E8F0 !important;
+  }
+
+  /* Result page uses soft grey backdrop while each information block is its own white card */
+  [data-testid="stMainBlockContainer"]:has(.nc-result-scope),
+  .block-container:has(.nc-result-scope),
+  [data-testid="stMainBlockContainer"]:has(.nc-result-scope) > div,
+  .block-container:has(.nc-result-scope) > div {
+    background: #F4F4F7 !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):has(.nc-result-scope) {
+    gap: 14px !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-block-card):not(:has(.nc-topbar-scope)):not(:has(.nc-footer)) {
+    background: #FFFFFF !important;
+    border: 1px solid #E8E8F0 !important;
+    border-radius: 16px !important;
+    padding: 16px !important;
+    gap: 8px !important;
+    margin: 0 !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-block-card):not(:has(.nc-topbar-scope)):not(:has(.nc-footer)) [data-testid="stHorizontalBlock"] {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-block-card):not(:has(.nc-topbar-scope)):not(:has(.nc-footer)) .nc-section-title,
+  [data-testid="stVerticalBlock"]:has(.nc-block-card):not(:has(.nc-topbar-scope)):not(:has(.nc-footer)) .nc-section-title--spaced {
+    margin-top: 0 !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-result-scope) [data-testid="stExpander"] {
+    background: #FFFFFF !important;
+    border: 1px solid #E8E8F0 !important;
+    border-radius: 16px !important;
+    overflow: hidden !important;
+  }
+
+  [data-testid="stVerticalBlock"]:has(.nc-block-card):not(:has(.nc-topbar-scope)):not(:has(.nc-footer)) [data-testid="stExpander"] {
+    background: #F8F8FA !important;
+    border: 1px solid #E2E1ED !important;
+    border-radius: 12px !important;
   }
 
   [data-testid="stVerticalBlock"]:has(.nc-topbar-scope):not(:has(.nc-footer)) [data-testid="stHorizontalBlock"] {
@@ -303,12 +418,16 @@ GLOBAL_CSS = """
   /* Icon buttons strictly scoped by widget key */
   .st-key-back_btn button,
   .st-key-result_back_btn button {
-    width: 38px !important;
-    min-width: 38px !important;
-    height: 38px !important;
-    min-height: 38px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
     border-radius: 9999px !important;
     padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
     font-size: 1.15rem !important;
     background: transparent !important;
     border: none !important;
@@ -318,7 +437,7 @@ GLOBAL_CSS = """
 
   .st-key-back_btn button:hover,
   .st-key-result_back_btn button:hover {
-    background: #EDEDF9 !important;
+    background: #F3F2FE !important;
   }
 
   .st-key-help_btn {
@@ -327,12 +446,16 @@ GLOBAL_CSS = """
   }
 
   .st-key-help_btn button {
-    width: 38px !important;
-    min-width: 38px !important;
-    height: 38px !important;
-    min-height: 38px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
     border-radius: 9999px !important;
     padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
     font-size: 0.95rem !important;
     font-weight: 600 !important;
     background: #FFFFFF !important;
@@ -347,12 +470,25 @@ GLOBAL_CSS = """
     color: #630ED4 !important;
   }
 
+  .st-key-back_btn [data-testid="stIconMaterial"],
+  .st-key-result_back_btn [data-testid="stIconMaterial"] {
+    font-size: 22px !important;
+    line-height: 1 !important;
+    color: #1A1B23 !important;
+  }
+
+  .st-key-help_btn [data-testid="stIconMaterial"] {
+    font-size: 20px !important;
+    line-height: 1 !important;
+    color: #434655 !important;
+  }
+
   .nc-hero-grid {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding-top: 1.25rem;
+    padding-top: 0.75rem;
   }
 
   .nc-hero-copy {
@@ -362,10 +498,10 @@ GLOBAL_CSS = """
 
   .nc-hero-wrap h1.nc-hero-title,
   h1.nc-hero-title {
-    font-family: 'Nunito Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    font-size: 1.9rem !important;
-    font-weight: 800 !important;
-    line-height: 1.15 !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 32px !important;
+    font-weight: 700 !important;
+    line-height: 38px !important;
     letter-spacing: -0.4px !important;
     color: #630ED4 !important;
     margin: 0 0 8px 0 !important;
@@ -373,42 +509,178 @@ GLOBAL_CSS = """
   }
 
   .nc-hero-sub {
-    font-size: 0.87rem;
-    line-height: 1.42;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
     color: #434655;
     margin: 0;
   }
 
   .nc-hero-art {
-    width: 94px;
-    height: 94px;
+    width: 118px;
+    height: 118px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
-  /* Pill-shaped example chips strictly scoped by widget keys */
+  /* Horizontal scrollable example cards strictly scoped by widget keys */
+  [data-testid="stLayoutWrapper"]:has(.st-key-chip_0) {
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  [data-testid="stHorizontalBlock"]:has(.st-key-chip_0) {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 10px !important;
+    width: calc(100% + 2.5rem) !important;
+    max-width: none !important;
+    margin-left: -1.25rem !important;
+    margin-right: -1.25rem !important;
+    padding: 2px 1.25rem 4px 1.25rem !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  [data-testid="stHorizontalBlock"]:has(.st-key-chip_0)::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  [data-testid="stHorizontalBlock"]:has(.st-key-chip_0) > [data-testid="stColumn"] {
+    flex: 0 0 142px !important;
+    width: 142px !important;
+    min-width: 142px !important;
+    max-width: 142px !important;
+  }
+
   .st-key-chip_0 button,
   .st-key-chip_1 button,
   .st-key-chip_2 button {
-    border-radius: 9999px !important;
-    border: 1px solid #C4C5D7 !important;
-    background: #FFFFFF !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    text-align: left !important;
+    width: 100% !important;
+    height: 96px !important;
+    min-height: 96px !important;
+    padding: 12px 13px !important;
+    border-radius: 16px !important;
+    border: 1px solid #E2E1ED !important;
+    background: linear-gradient(180deg, #FFFFFF 42%, #F4F3FC 100%) !important;
     color: #1A1B23 !important;
-    font-size: 0.76rem !important;
+    box-shadow: 0 1px 2px rgba(26, 27, 35, 0.03) !important;
+    transition: border-color 120ms ease-out, background 120ms ease-out, transform 120ms ease-out !important;
+  }
+
+  .st-key-chip_0 button::before,
+  .st-key-chip_1 button::before,
+  .st-key-chip_2 button::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    margin-bottom: 1px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+  }
+
+  .st-key-chip_0 button::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23630ED4'%3E%3Cpath d='M22 11h-4.17l3.24-3.24-1.41-1.42L15 11h-2V9l4.66-4.66-1.42-1.41L13 6.17V2h-2v4.17L7.76 2.93 6.34 4.34 11 9v2H9L4.34 6.34 2.93 7.76 6.17 11H2v2h4.17l-3.24 3.24 1.41 1.42L9 13h2v2l-4.66 4.66 1.42 1.41L11 17.83V22h2v-4.17l3.24 3.24 1.42-1.41L13 15v-2h2l4.66 4.66 1.41-1.42L17.83 13H22z'/%3E%3C/svg%3E");
+  }
+
+  .st-key-chip_1 button::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23630ED4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z'/%3E%3C/svg%3E");
+  }
+
+  .st-key-chip_2 button::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23630ED4'%3E%3Cpath d='M16 11h-1V3c0-1.1-.9-2-2-2h-2c-1.1 0-2 .9-2 2v8H8c-2.76 0-5 2.24-5 5v7h18v-7c0-2.76-2.24-5-5-5zm-5-8h2v8h-2V3zm8 18h-2v-3c0-.55-.45-1-1-1s-1 .45-1 1v3h-2v-3c0-.55-.45-1-1-1s-1 .45-1 1v3H9v-3c0-.55-.45-1-1-1s-1 .45-1 1v3H5v-5c0-1.65 1.35-3 3-3h8c1.65 0 3 1.35 3 3v5z'/%3E%3C/svg%3E");
+  }
+
+  .st-key-chip_0 button > div,
+  .st-key-chip_1 button > div,
+  .st-key-chip_2 button > div,
+  .st-key-chip_0 button [data-testid="stMarkdownContainer"],
+  .st-key-chip_1 button [data-testid="stMarkdownContainer"],
+  .st-key-chip_2 button [data-testid="stMarkdownContainer"] {
+    width: 100% !important;
+    display: flex !important;
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+    text-align: left !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .st-key-chip_0 button p,
+  .st-key-chip_1 button p,
+  .st-key-chip_2 button p {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 14.5px !important;
     font-weight: 600 !important;
-    min-height: 36px !important;
-    height: auto !important;
-    padding: 0.32rem 0.45rem !important;
-    box-shadow: none !important;
+    line-height: 18px !important;
+    color: #1A1B23 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    text-align: left !important;
+  }
+
+  .st-key-chip_0 button::after,
+  .st-key-chip_1 button::after,
+  .st-key-chip_2 button::after {
+    display: inline-flex;
+    align-items: center;
+    margin-top: auto;
+    padding-left: 17px;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    color: #434655;
+    background-repeat: no-repeat;
+    background-position: left center;
+    background-size: 13px 13px;
+  }
+
+  .st-key-chip_0 button::after {
+    content: "4.5k resolved";
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23D97706'%3E%3Cpath d='M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z'/%3E%3C/svg%3E");
+  }
+
+  .st-key-chip_1 button::after {
+    content: "2.3k resolved";
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23E11D48'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
+  }
+
+  .st-key-chip_2 button::after {
+    content: "1.1k resolved";
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23E11D48'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
   }
 
   .st-key-chip_0 button:hover,
   .st-key-chip_1 button:hover,
   .st-key-chip_2 button:hover {
-    background: #F3F2FE !important;
     border-color: #630ED4 !important;
+    background: linear-gradient(180deg, #FFFFFF 30%, #EFEAFE 100%) !important;
+    transform: translateY(-1px);
+  }
+
+  .st-key-chip_0 button:hover p,
+  .st-key-chip_1 button:hover p,
+  .st-key-chip_2 button:hover p {
     color: #630ED4 !important;
   }
 
@@ -419,7 +691,7 @@ GLOBAL_CSS = """
     background: transparent !important;
   }
 
-  /* Clean single-border textarea matching outline-variant #C4C5D7 & 12px radius */
+  /* Clean single-border textarea matching outline-variant #C4C5D7 & 16px radius */
   [data-testid="stTextArea"] [data-baseweb="textarea"],
   [data-testid="stTextArea"] [data-baseweb="base-input"] {
     border: none !important;
@@ -428,12 +700,19 @@ GLOBAL_CSS = """
   }
 
   [data-testid="stTextArea"] textarea {
-    border-radius: 12px !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    border-radius: 16px !important;
     border: 1px solid #C4C5D7 !important;
     background: #FFFFFF !important;
     color: #1A1B23 !important;
-    font-size: 0.88rem !important;
-    padding: 0.7rem 0.85rem !important;
+    font-size: 14px !important;
+    line-height: 20px !important;
+    padding: 0.85rem 1rem !important;
+  }
+
+  [data-testid="stTextArea"] textarea::placeholder {
+    color: #525565 !important;
+    opacity: 1 !important;
   }
 
   [data-testid="stTextArea"] textarea:focus {
@@ -517,12 +796,11 @@ GLOBAL_CSS = """
   }
 
   .nc-question-card {
-    background: #F8F8F8;
-    border: 1px solid #E2E1ED;
-    border-radius: 14px;
-    padding: 12px 14px;
-    margin-top: 4px;
-    margin-bottom: 4px;
+    background: #FFFFFF;
+    border: 1px solid #E8E8F0;
+    border-radius: 16px;
+    padding: 16px;
+    margin: 0;
   }
 
   .nc-question-eyebrow {
@@ -555,10 +833,10 @@ GLOBAL_CSS = """
 
   .nc-card {
     background: #FFFFFF;
-    border: 1px solid #E2E1ED;
+    border: 1px solid #E8E8F0;
     border-radius: 16px;
     padding: 16px;
-    margin-top: 4px;
+    margin: 0;
   }
 
   .nc-badge {
@@ -639,16 +917,18 @@ GLOBAL_CSS = """
   }
 
   .nc-confidence {
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid #E2E1ED;
+    background: #FFFFFF;
+    border: 1px solid #E8E8F0;
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin: 0;
     font-size: 0.82rem;
     color: #434655;
   }
 
   .nc-footer {
-    margin-top: 20px;
-    padding-top: 14px;
+    margin-top: 12px;
+    padding-top: 12px;
     border-top: 1px solid #E2E1ED;
     font-size: 0.74rem;
     color: #434655;

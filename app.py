@@ -60,36 +60,42 @@ EXAMPLE_CHIPS: list[tuple[str, str]] = [
 ]
 
 HERO_TAG_SVG = """
-<svg viewBox="0 0 120 120" width="94" height="94" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<svg viewBox="0 0 128 128" width="118" height="118" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
-    <linearGradient id="tagBack" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#5B16B8"/>
-      <stop offset="100%" stop-color="#3B1E6F"/>
+    <linearGradient id="tagBack" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#6D28D9"/>
+      <stop offset="100%" stop-color="#3B0764"/>
     </linearGradient>
-    <linearGradient id="tagFront" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#9F67FF"/>
+    <linearGradient id="tagFront" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="48%" stop-color="#8B5CF6"/>
       <stop offset="100%" stop-color="#630ED4"/>
     </linearGradient>
+    <filter id="tagDrop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#4C1D95" flood-opacity="0.22"/>
+    </filter>
   </defs>
-  <ellipse cx="62" cy="108" rx="28" ry="4" fill="#630ED4" opacity="0.14"/>
-  <!-- Back layered tag -->
-  <g transform="translate(12, 6) rotate(8 60 60)">
-    <path d="M52 14 L84 14 C89 14 93 18 93 23 L93 84 C93 89 89 93 84 93 L38 93 C33 93 29 89 29 84 L29 37 Z"
+  <ellipse cx="66" cy="116" rx="28" ry="4" fill="#630ED4" opacity="0.16"/>
+  <!-- Back layered purple tag -->
+  <g transform="translate(8, 2)">
+    <path d="M56 14 L82 14 C89 14 95 20 95 27 L95 92 C95 98 90 103 84 103 L40 103 C34 103 29 98 29 92 L29 36 C29 31 32 26 36 23 L48 16 C50 15 53 14 56 14 Z"
           fill="url(#tagBack)"/>
   </g>
-  <!-- Front purple tag -->
-  <g transform="translate(-4, 2) rotate(-14 56 58)">
-    <path d="M46 14 L78 14 C84 14 88 18 88 24 L88 86 C88 92 84 96 78 96 L32 96 C26 96 22 92 22 86 L22 38 Z"
+  <!-- Front tilted purple tag with white outlined checklist -->
+  <g transform="translate(-4, 2) rotate(-13 60 60)" filter="url(#tagDrop)">
+    <path d="M51 14 L70 14 C73 14 76 15 78 17 L91 28 C94 31 96 35 96 39 L96 89 C96 96 90 102 83 102 L37 102 C30 102 24 96 24 89 L24 39 C24 35 26 31 29 28 L42 17 C44 15 47 14 51 14 Z"
           fill="url(#tagFront)"/>
-    <circle cx="55" cy="26" r="4.5" fill="#F8F8F8"/>
-    <!-- White clipboard card inside tag -->
-    <rect x="34" y="38" width="42" height="44" rx="7" fill="#FFFFFF" opacity="0.96"/>
-    <rect x="46" y="34" width="18" height="7" rx="3.5" fill="#DDD6FE"/>
-    <!-- Two checklist rows -->
-    <path d="M41 51 L44 54 L49 48" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <line x1="53" y1="51" x2="68" y2="51" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M41 64 L44 67 L49 61" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <line x1="53" y1="64" x2="68" y2="64" stroke="#630ED4" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="60" cy="27" r="4.8" fill="#F8F8F8"/>
+    <!-- White outlined clipboard inside tag -->
+    <g transform="translate(0, 2)">
+      <rect x="39" y="42" width="42" height="44" rx="7" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
+      <path d="M51 42 L51 39 C51 37 53 35.5 55 35.5 L65 35.5 C67 35.5 69 37 69 39 L69 42"
+            fill="#8B5CF6" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M47 56.5 L50.5 60 L57 53" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="61" y1="57" x2="73" y2="57" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+      <path d="M47 69.5 L50.5 73 L57 66" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="61" y1="70" x2="73" y2="70" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+    </g>
   </g>
 </svg>
 """.strip()
@@ -325,7 +331,7 @@ def main() -> None:
             st.markdown('<span class="nc-topbar-scope"></span>', unsafe_allow_html=True)
             bar_left, bar_mid, bar_right = st.columns([1, 4, 1])
             with bar_left:
-                if st.button("←", key="result_back_btn", help="Back to Home"):
+                if st.button("", icon=":material/arrow_back:", key="result_back_btn", help="Back to Home"):
                     card_id = st.session_state.current_card_id or "card"
                     already_voted = (
                         result.card is None
@@ -339,7 +345,7 @@ def main() -> None:
             with bar_mid:
                 st.markdown('<div class="nc-topbar-title">Your Need Card</div>', unsafe_allow_html=True)
             with bar_right:
-                if st.button("?", key="help_btn"):
+                if st.button("", icon=":material/help:", key="help_btn", help="Help"):
                     st.session_state.show_help = not st.session_state.show_help
 
         if st.session_state.show_help:
@@ -494,11 +500,11 @@ def main() -> None:
         st.markdown('<span class="nc-hero-scope"></span>', unsafe_allow_html=True)
         bar_left, bar_mid, bar_right = st.columns([1, 4, 1])
         with bar_left:
-            if st.button("←", key="back_btn"):
+            if st.button("", icon=":material/arrow_back:", key="back_btn", help="Go back"):
                 _reset_to_home()
                 st.rerun()
         with bar_right:
-            if st.button("?", key="help_btn"):
+            if st.button("", icon=":material/help:", key="help_btn", help="Help"):
                 st.session_state.show_help = not st.session_state.show_help
 
         st.markdown(
@@ -549,7 +555,7 @@ def main() -> None:
             label_visibility="collapsed",
             key="need_text",
             max_chars=MAX_INPUT_CHARS,
-            height=96,
+            height=92,
             placeholder="e.g., My AC is making a noise and not cooling since yesterday",
         )
         submitted = st.form_submit_button("Get my Need Card", type="primary", use_container_width=True)
