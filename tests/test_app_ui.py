@@ -190,3 +190,52 @@ def test_app_sound_buttons_and_not_comfortable_handoff() -> None:
         assert "My AC is making a noise and not cooling." in markdown_text
         assert markdown_text.index("Your question") < markdown_text.index("Book a professional")
         assert "Book a professional" in markdown_text
+
+
+def test_home_screen_has_no_fabricated_resolved_counts() -> None:
+    from ui.styles import GLOBAL_CSS
+
+    assert "resolved" not in GLOBAL_CSS.lower()
+    assert "4.5k" not in GLOBAL_CSS.lower()
+    assert "2.3k" not in GLOBAL_CSS.lower()
+    assert "1.1k" not in GLOBAL_CSS.lower()
+
+
+def test_reminder_and_home_log_hidden_until_job_done_or_self_check_fixed() -> None:
+    # 1. Book professional: reminder & home log hidden until "Mark job done" is clicked
+    with patch("src.llm_client.analyze_need", return_value=_mock_ac_result()):
+        at = AppTest.from_file(APP_PATH, default_timeout=15)
+        at.run()
+        ac_chip = next(b for b in at.button if b.label == "AC noise")
+        ac_chip.click().run()
+        assert not at.exception
+
+        assert not any(b.label == "Save to my home log" for b in at.button)
+        assert not any("Next due reminder" in sb.label for sb in at.selectbox)
+        mark_done_btn = next(b for b in at.button if b.label == "Mark job done")
+        mark_done_btn.click().run()
+        assert not at.exception
+        assert any(b.label == "Save to my home log" for b in at.button)
+        assert any("Next due reminder" in sb.label for sb in at.selectbox)
+
+    # 2. Self check first: reminder & home log hidden until "Did that fix it?" -> Yes
+    self_check_with_cal = _mock_self_check_result()
+    assert self_check_with_cal.card is not None
+    self_check_with_cal.card.suggest_export_calendar = True
+    self_check_with_cal.card.calendar_interval_days = 180
+    self_check_with_cal.card.calendar_title = "Tap aerator check"
+
+    with patch("src.llm_client.analyze_need", return_value=self_check_with_cal):
+        at2 = AppTest.from_file(APP_PATH, default_timeout=15)
+        at2.run()
+        tap_chip = next(b for b in at2.button if b.label == "Leaking tap")
+        tap_chip.click().run()
+        assert not at2.exception
+
+        assert not any(b.label == "Save to my home log" for b in at2.button)
+        assert not any("Next due reminder" in sb.label for sb in at2.selectbox)
+        yes_btn = next(b for b in at2.button if b.label == "Yes")
+        yes_btn.click().run()
+        assert not at2.exception
+        assert any(b.label == "Save to my home log" for b in at2.button)
+        assert any("Next due reminder" in sb.label for sb in at2.selectbox)

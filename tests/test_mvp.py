@@ -534,3 +534,100 @@ def test_event_only_logging_allows_only_expected_events(caplog) -> None:
         assert False, "Expected ValueError"
     except ValueError:
         pass
+
+
+def test_provider_brief_does_not_invent_facts_or_steer_diagnosis() -> None:
+    hallucinated_resp = SimpleNamespace(
+        content=[
+            _tool_block(
+                "triage_need",
+                {
+                    "need_summary": "AC is making noise and not cooling.",
+                    "category": "AC",
+                    "urgency": "soon",
+                    "verdict": "book_professional",
+                    "first_checks": [],
+                    "questions_to_ask": [
+                        "Are you seeing any ice buildup?",
+                        "Is the rattle coming from inside the room or the outdoor unit?",
+                        "Does the visit charge adjust against the repair?",
+                    ],
+                    "confidence": {
+                        "level": "medium",
+                        "what_would_change": "On-site inspection.",
+                    },
+                },
+            ),
+            _tool_block(
+                "build_provider_brief",
+                {
+                    "what_is_wrong": "AC making noise and not cooling",
+                    "since_when": "Recently",
+                    "already_tried": "Checked filters and surrounding area for loose items",
+                    "what_to_check": "refrigerant levels, and compressor",
+                },
+            ),
+        ]
+    )
+    client = _FakeAnthropicClient([hallucinated_resp])
+    res = analyze_need("My AC is making a noise and not cooling.", allow_follow_up=False, client=client)
+    assert res.card is not None
+    brief = res.card.provider_brief or ""
+    assert "Since when: Not stated" in brief
+    assert "Already tried: Not stated" in brief
+    assert "Please diagnose the cause and explain it before any repair." in brief
+    assert "Recently" not in brief
+    assert "Checked filters" not in brief
+    assert "refrigerant" not in brief.lower()
+    assert "compressor" not in brief.lower()
+
+    joined_qs = " | ".join(res.card.questions_to_ask).lower()
+    assert "ice buildup" not in joined_qs
+    assert "inside the room" not in joined_qs
+    assert "visit charge" in joined_qs
+    assert "written estimate" in joined_qs
+    assert "warranty" in joined_qs
+    assert "time window" in joined_qs
+    assert "more work" in joined_qs
+
+
+def test_provider_brief_preserves_user_stated_timing_and_attempts() -> None:
+    resp = SimpleNamespace(
+        content=[
+            _tool_block(
+                "triage_need",
+                {
+                    "need_summary": "AC is making noise and not cooling.",
+                    "category": "AC",
+                    "urgency": "soon",
+                    "verdict": "book_professional",
+                    "first_checks": [],
+                    "questions_to_ask": [],
+                    "confidence": {
+                        "level": "medium",
+                        "what_would_change": "On-site inspection.",
+                    },
+                },
+            ),
+            _tool_block(
+                "build_provider_brief",
+                {
+                    "what_is_wrong": "AC making noise and not cooling",
+                    "since_when": "Since yesterday",
+                    "already_tried": "Cleaned the indoor filter",
+                    "what_to_check": "Blower fan",
+                },
+            ),
+        ]
+    )
+    client = _FakeAnthropicClient([resp])
+    res = analyze_need(
+        "My AC is making a noise since yesterday and I already cleaned the indoor filter.",
+        allow_follow_up=False,
+        client=client,
+    )
+    assert res.card is not None
+    brief = res.card.provider_brief or ""
+    assert "Since when: Since yesterday" in brief
+    assert "Already tried: Cleaned the indoor filter" in brief
+    assert "Please diagnose the cause and explain it before any repair." in brief

@@ -569,13 +569,13 @@ GLOBAL_CSS = """
     display: flex !important;
     flex-direction: column !important;
     align-items: flex-start !important;
-    justify-content: flex-start !important;
-    gap: 6px !important;
+    justify-content: center !important;
+    gap: 8px !important;
     text-align: left !important;
     width: 100% !important;
-    height: 96px !important;
-    min-height: 96px !important;
-    padding: 12px 13px !important;
+    height: 82px !important;
+    min-height: 82px !important;
+    padding: 12px 14px !important;
     border-radius: 16px !important;
     border: 1px solid #E2E1ED !important;
     background: linear-gradient(180deg, #FFFFFF 42%, #F4F3FC 100%) !important;
@@ -636,38 +636,6 @@ GLOBAL_CSS = """
     margin: 0 !important;
     width: 100% !important;
     text-align: left !important;
-  }
-
-  .st-key-chip_0 button::after,
-  .st-key-chip_1 button::after,
-  .st-key-chip_2 button::after {
-    display: inline-flex;
-    align-items: center;
-    margin-top: auto;
-    padding-left: 17px;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 16px;
-    color: #434655;
-    background-repeat: no-repeat;
-    background-position: left center;
-    background-size: 13px 13px;
-  }
-
-  .st-key-chip_0 button::after {
-    content: "4.5k resolved";
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23D97706'%3E%3Cpath d='M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z'/%3E%3C/svg%3E");
-  }
-
-  .st-key-chip_1 button::after {
-    content: "2.3k resolved";
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23E11D48'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
-  }
-
-  .st-key-chip_2 button::after {
-    content: "1.1k resolved";
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23E11D48'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
   }
 
   .st-key-chip_0 button:hover,

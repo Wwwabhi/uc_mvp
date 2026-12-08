@@ -18,6 +18,8 @@ from src.guardrails import (
 )
 from src.prompts.v1_2 import PROMPT_VERSION, SYSTEM_PROMPT
 from src.schemas import (
+    DEFAULT_PROVIDER_QUESTIONS,
+    NEUTRAL_PROVIDER_REQUEST,
     PLAIN_LANGUAGE_SOUND_OPTIONS,
     RECURRING_CALENDAR_DEFAULTS,
     TOOLS,
@@ -370,11 +372,128 @@ def _clean_payload_strings(payload: Optional[dict[str, Any]]) -> Optional[dict[s
     return cleaned
 
 
+_TIMING_CUE_PATTERN = re.compile(
+    r"\b(?:since|yesterday|today|tonight|this\s+(?:morning|afternoon|evening|week|weekend|month)|"
+    r"last\s+(?:night|week|month|year)|for\s+\d+|days?|weeks?|months?|hours?|minutes?|ago|"
+    r"started|recently|ongoing|sudden(?:ly)?|past\s+\w+|all\s+(?:day|week|night))\b",
+    re.IGNORECASE,
+)
+_TRIED_CUE_PATTERN = re.compile(
+    r"\b(?:tried|checked|cleaned|replaced|changed|restarted|reset|turned\s+(?:off|on)|"
+    r"switched\s+(?:off|on)|unplugged|tightened|opened|washed|rinsed|poured|used|applied|already)\b",
+    re.IGNORECASE,
+)
+_GENERIC_EMPTY_BRIEF_VALUES = {
+    "",
+    "not stated",
+    "not specified",
+    "not specified - confirm timing",
+    "nothing checked yet",
+    "nothing yet",
+    "nothing",
+    "none",
+    "n/a",
+    "na",
+    "unknown",
+    "unspecified",
+    "unclear",
+}
+_CUSTOMER_DIRECTED_QUESTION_PATTERN = re.compile(
+    r"\b(?:are you seeing|do you see|have you checked|have you tried|did you|"
+    r"is the .{0,30} coming from|where is the|what does .{0,20} sound|can you see|is there any|which room)\b",
+    re.IGNORECASE,
+)
+_PROVIDER_LOGISTICS_QUESTION_PATTERN = re.compile(
+    r"(?:visit\s*(?:charge|fee)|inspection\s*(?:charge|fee)|adjust|"
+    r"(?:written|itemi[sz]ed)\s*(?:estimate|quote)|\bestimate\b|\bquote\b|"
+    r"warranty|time\s*window|arrival|how\s+long|duration|"
+    r"(?:more|extra|additional)\s+work|approval|licen[cs]ed)",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_since_when(raw_value: str, combined_user_text: str) -> str:
+    """Return timing only if the customer actually stated it; otherwise 'Not stated'."""
+    val = normalize_ascii_punctuation(raw_value or "").strip()
+    if val.lower() in _GENERIC_EMPTY_BRIEF_VALUES:
+        return "Not stated"
+    if not _TIMING_CUE_PATTERN.search(combined_user_text):
+        return "Not stated"
+    if val.lower().startswith("recently") and "recently" not in combined_user_text.lower():
+        return "Not stated"
+    return val
+
+
+def _sanitize_already_tried(
+    raw_value: str,
+    combined_user_text: str,
+    *,
+    is_handoff: bool = False,
+) -> str:
+    """Return prior checks only if the customer actually stated them; otherwise 'Not stated'."""
+    val = normalize_ascii_punctuation(raw_value or "").strip()
+    if is_handoff:
+        return val or "Not stated"
+    if val.lower() in _GENERIC_EMPTY_BRIEF_VALUES:
+        return "Not stated"
+    if not _TRIED_CUE_PATTERN.search(combined_user_text):
+        return "Not stated"
+    return val
+
+
+def _question_topic_key(question: str) -> str:
+    q = question.lower()
+    if "time" in q or "window" in q or "arrival" in q or "long" in q or "duration" in q:
+        return "time_window"
+    if "visit charge" in q or "visit fee" in q or "inspection" in q or "adjust" in q:
+        return "visit_charge"
+    if "estimate" in q or "quote" in q:
+        return "estimate"
+    if "warranty" in q:
+        return "warranty"
+    if "more work" in q or "extra work" in q or "additional work" in q or "approval" in q:
+        return "scope_change"
+    return q
+
+
+def _sanitize_questions_to_ask(raw_questions: list[str], verdict: Verdict) -> list[str]:
+    """Keep only genuine provider-facing questions and backfill key logistics questions for pro verdicts."""
+    if verdict == Verdict.NO_SERVICE_NEEDED:
+        return []
+
+    kept: list[str] = []
+    seen_topics: set[str] = set()
+    for item in raw_questions:
+        q = normalize_ascii_punctuation(str(item)).strip()
+        if not q:
+            continue
+        if _CUSTOMER_DIRECTED_QUESTION_PATTERN.search(q):
+            continue
+        if not _PROVIDER_LOGISTICS_QUESTION_PATTERN.search(q):
+            continue
+        topic = _question_topic_key(q)
+        if topic not in seen_topics:
+            seen_topics.add(topic)
+            kept.append(q)
+
+    if verdict in (Verdict.BOOK_PROFESSIONAL, Verdict.URGENT_PROFESSIONAL):
+        for default_q in DEFAULT_PROVIDER_QUESTIONS:
+            topic = _question_topic_key(default_q)
+            if topic not in seen_topics:
+                seen_topics.add(topic)
+                kept.append(default_q)
+            if len(kept) >= 5:
+                break
+
+    return kept[:5]
+
+
 def _parse_tool_calls(
     tool_calls: list[tuple[str, dict[str, Any]]],
     plain_text: str,
     allow_follow_up: bool,
     provider: str,
+    combined_user_text: str = "",
 ) -> AgentResult:
     """Merge parallel tool calls into a validated AgentResult."""
     called_tools = [name for name, _ in tool_calls]
@@ -418,9 +537,15 @@ def _parse_tool_calls(
         brief_args = tool_map["build_provider_brief"]
         provider_brief = format_provider_brief(
             what_is_wrong=str(brief_args.get("what_is_wrong", "")),
-            since_when=str(brief_args.get("since_when", "")),
-            already_tried=str(brief_args.get("already_tried", "")),
-            what_to_check=str(brief_args.get("what_to_check", "")),
+            since_when=_sanitize_since_when(
+                str(brief_args.get("since_when", "")),
+                combined_user_text,
+            ),
+            already_tried=_sanitize_already_tried(
+                str(brief_args.get("already_tried", "")),
+                combined_user_text,
+            ),
+            what_to_check=NEUTRAL_PROVIDER_REQUEST,
         )
 
     quote_obj: Optional[QuoteChecklist] = None
@@ -451,14 +576,15 @@ def _parse_tool_calls(
             card_dict["calendar_title"] = title
 
     card = NeedCard.model_validate(card_dict)
+    card.questions_to_ask = _sanitize_questions_to_ask(card.questions_to_ask, card.verdict)
 
     if card.verdict in (Verdict.BOOK_PROFESSIONAL, Verdict.URGENT_PROFESSIONAL):
         if not card.provider_brief:
             card.provider_brief = format_provider_brief(
                 what_is_wrong=card.need_summary,
-                since_when="Not specified - confirm timing",
-                already_tried="Nothing checked yet",
-                what_to_check="Inspect issue and confirm cause before repair",
+                since_when="Not stated",
+                already_tried="Not stated",
+                what_to_check=NEUTRAL_PROVIDER_REQUEST,
             )
         if not card.quote_checklist:
             card.quote_checklist = QuoteChecklist()
@@ -504,16 +630,12 @@ def build_safe_fallback(
             first_checks=[],
             provider_brief=format_provider_brief(
                 what_is_wrong="Possible safety hazard (gas, electrical sparking, burning smell, or water near electrics).",
-                since_when="Immediate",
-                already_tried="Stopped using the item",
-                what_to_check="Urgent safety inspection and repair",
+                since_when="Not stated",
+                already_tried="Not stated",
+                what_to_check=NEUTRAL_PROVIDER_REQUEST,
             ),
             quote_checklist=QuoteChecklist(),
-            questions_to_ask=[
-                "Are you licensed to handle this type of urgent repair?",
-                "How soon can someone inspect the issue safely?",
-                "Can you provide an itemised quote before starting repair work?",
-            ],
+            questions_to_ask=list(DEFAULT_PROVIDER_QUESTIONS),
             safety_note=(
                 "Stop using the appliance or area right away, keep clear of the hazard, "
                 "and contact a licensed professional or local emergency service."
@@ -638,6 +760,7 @@ def analyze_need(
                     plain_text,
                     allow_follow_up=allow_follow_up,
                     provider=run_provider,
+                    combined_user_text=combined_input_for_safety,
                 )
                 result.prompt_version = prompt_version
             except (ValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
@@ -833,9 +956,16 @@ def build_professional_handoff(
                 b = tool_map["build_provider_brief"]
                 brief_text = format_provider_brief(
                     what_is_wrong=str(b.get("what_is_wrong", cleaned_need)),
-                    since_when=str(b.get("since_when", "Not specified - confirm timing")),
-                    already_tried=str(b.get("already_tried", reason_note)),
-                    what_to_check=str(b.get("what_to_check", "Inspect issue and confirm cause before repair")),
+                    since_when=_sanitize_since_when(
+                        str(b.get("since_when", "")),
+                        cleaned_need,
+                    ),
+                    already_tried=_sanitize_already_tried(
+                        str(b.get("already_tried", reason_note)),
+                        cleaned_need,
+                        is_handoff=True,
+                    ),
+                    what_to_check=NEUTRAL_PROVIDER_REQUEST,
                 )
             if "quote_checklist" in tool_map:
                 checklist_obj = QuoteChecklist.model_validate(tool_map["quote_checklist"])
@@ -849,9 +979,9 @@ def build_professional_handoff(
     if not brief_text:
         brief_text = format_provider_brief(
             what_is_wrong=existing_card.need_summary,
-            since_when="Not specified - confirm timing",
+            since_when="Not stated",
             already_tried=reason_note,
-            what_to_check="Inspect issue and confirm cause before repair",
+            what_to_check=NEUTRAL_PROVIDER_REQUEST,
         )
     elif reason_note.lower() not in brief_text.lower():
         brief_text = f"{brief_text}\nNote: {reason_note}"
@@ -867,12 +997,10 @@ def build_professional_handoff(
         first_checks=[],  # Never show DIY steps on the professional path
         provider_brief=brief_text,
         quote_checklist=checklist_obj,
-        questions_to_ask=existing_card.questions_to_ask
-        or [
-            "Does the visit fee adjust into the final repair bill?",
-            "Can you provide an itemised quote before starting work?",
-            "What warranty is included on parts and labour?",
-        ],
+        questions_to_ask=_sanitize_questions_to_ask(
+            existing_card.questions_to_ask,
+            target_verdict,
+        ),
         safety_note=safety_note,
         confidence=existing_card.confidence,
         follow_up_question=None,
@@ -890,9 +1018,9 @@ def build_professional_handoff(
         # Enforce clean deterministic fallback brief/checklist if model text triggered policy guardrail
         updated_card.provider_brief = format_provider_brief(
             what_is_wrong=existing_card.need_summary,
-            since_when="Not specified - confirm timing",
+            since_when="Not stated",
             already_tried=reason_note,
-            what_to_check="Inspect issue and confirm cause before repair",
+            what_to_check=NEUTRAL_PROVIDER_REQUEST,
         )
         updated_card.quote_checklist = QuoteChecklist()
         validate_guardrails(cleaned_need, updated_card, None)

@@ -100,7 +100,7 @@ class NeedCard(BaseModel):
     first_checks: list[str] = Field(default_factory=list, max_length=3)
     provider_brief: Optional[str] = Field(default=None, max_length=800)
     quote_checklist: Optional[QuoteChecklist] = None
-    questions_to_ask: list[str] = Field(default_factory=list, max_length=3)
+    questions_to_ask: list[str] = Field(default_factory=list, max_length=5)
     safety_note: Optional[str] = Field(default=None, max_length=500)
     confidence: ConfidenceAssessment
     follow_up_question: Optional[str] = Field(default=None, max_length=240)
@@ -114,7 +114,7 @@ class NeedCard(BaseModel):
     declined_self_check: bool = False
     self_check_failed: bool = False
 
-    @field_validator("first_checks", "questions_to_ask", mode="before")
+    @field_validator("first_checks", mode="before")
     @classmethod
     def _clean_up_to_three(cls, items: Any) -> list[str]:
         if items is None or items == "":
@@ -125,6 +125,18 @@ class NeedCard(BaseModel):
             return []
         cleaned = [str(item).strip() for item in items if item is not None and str(item).strip()]
         return cleaned[:3]
+
+    @field_validator("questions_to_ask", mode="before")
+    @classmethod
+    def _clean_up_to_five(cls, items: Any) -> list[str]:
+        if items is None or items == "":
+            return []
+        if isinstance(items, str):
+            items = [items]
+        if not isinstance(items, list):
+            return []
+        cleaned = [str(item).strip() for item in items if item is not None and str(item).strip()]
+        return cleaned[:5]
 
     @model_validator(mode="after")
     def _enforce_verdict_invariants(self) -> "NeedCard":
@@ -146,18 +158,30 @@ class NeedCard(BaseModel):
         return self
 
 
+NEUTRAL_PROVIDER_REQUEST = "Please diagnose the cause and explain it before any repair."
+
+DEFAULT_PROVIDER_QUESTIONS: tuple[str, ...] = (
+    "What is the visit charge, and does it adjust against the repair?",
+    "Can you provide a written estimate before starting work?",
+    "What warranty is included on parts and labour?",
+    "What is the visit time window?",
+    "What happens and do you confirm approval first if more work is found?",
+)
+
+
 def format_provider_brief(
     what_is_wrong: str,
-    since_when: str,
-    already_tried: str,
-    what_to_check: str,
+    since_when: str = "Not stated",
+    already_tried: str = "Not stated",
+    what_to_check: str = NEUTRAL_PROVIDER_REQUEST,
 ) -> str:
-    """Format the 4 brief inputs into a clean, paste-ready block."""
+    """Format the provider brief cleanly without inventing facts or steering diagnosis."""
+    del what_to_check  # Never steer the provider's diagnosis toward specific repairs/parts.
     return (
         f"Issue: {what_is_wrong.strip()}\n"
-        f"Since when: {since_when.strip() or 'Not specified - confirm timing'}\n"
-        f"Already tried: {already_tried.strip() or 'Nothing checked yet'}\n"
-        f"Please check: {what_to_check.strip()}"
+        f"Since when: {since_when.strip() or 'Not stated'}\n"
+        f"Already tried: {already_tried.strip() or 'Not stated'}\n"
+        f"{NEUTRAL_PROVIDER_REQUEST}"
     )
 
 
@@ -207,8 +231,13 @@ TOOLS: list[dict[str, Any]] = [
                 "questions_to_ask": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "maxItems": 3,
-                    "description": "Up to 3 practical questions to ask any provider (empty if no_service_needed).",
+                    "maxItems": 5,
+                    "description": (
+                        "Questions for the customer to ask a provider: visit charge and whether it adjusts "
+                        "against the repair, a written estimate before work, warranty on parts and labour, "
+                        "the visit time window, and what happens if more work is found. Never include "
+                        "symptom/diagnostic questions for the customer. Empty [] if no_service_needed."
+                    ),
                 },
                 "safety_note": {
                     "type": "string",
@@ -268,9 +297,18 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "what_is_wrong": {"type": "string"},
-                "since_when": {"type": "string"},
-                "already_tried": {"type": "string"},
-                "what_to_check": {"type": "string"},
+                "since_when": {
+                    "type": "string",
+                    "description": "Exact timing stated by the customer, or 'Not stated' if not mentioned.",
+                },
+                "already_tried": {
+                    "type": "string",
+                    "description": "Only steps the customer explicitly stated they tried, or 'Not stated' if none.",
+                },
+                "what_to_check": {
+                    "type": "string",
+                    "description": "Neutral inspection request; never name specific repairs or upsell parts.",
+                },
             },
             "required": ["what_is_wrong", "since_when", "already_tried", "what_to_check"],
         },

@@ -102,15 +102,18 @@ def render_need_card(
                     on_not_comfortable()
                     st.rerun()
 
-    # Item 3: "Did that fix it?" after a self_check_first card
+    # Item 3: "Did that fix it?" after a self_check_first card, or "Mark job done" on pro cards
     fixed_state_key = f"self_check_outcome_{card_id}"
+    job_done_key = f"job_done_{card_id}"
+    job_done = bool(st.session_state.get(job_done_key))
+
     if card.verdict == Verdict.SELF_CHECK_FIRST:
         with st.container():
             st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
             st.markdown('<div class="nc-section-title">Did that fix it?</div>', unsafe_allow_html=True)
             outcome = st.session_state.get(fixed_state_key)
             if outcome == "fixed":
-                st.success("Glad that worked! Thanks for letting us know. You can save this to your home log below.")
+                st.success("Glad that worked! You can save this to your home log or set a reminder below.")
             else:
                 col_yes, col_no = st.columns(2)
                 with col_yes:
@@ -124,6 +127,16 @@ def render_need_card(
                         if on_self_check_failed is not None:
                             on_self_check_failed()
                         st.rerun()
+    elif card.verdict in (Verdict.BOOK_PROFESSIONAL, Verdict.URGENT_PROFESSIONAL):
+        with st.container():
+            st.markdown('<span class="nc-block-card"></span>', unsafe_allow_html=True)
+            st.markdown('<div class="nc-section-title">After the repair</div>', unsafe_allow_html=True)
+            if job_done:
+                st.success("Marked as done. You can save this to your home log or set a reminder below.")
+            else:
+                if st.button("Mark job done", key=f"mark_done_{card_id}", use_container_width=True):
+                    st.session_state[job_done_key] = True
+                    st.rerun()
 
     if card.provider_brief:
         with st.container():
@@ -170,14 +183,11 @@ def render_need_card(
         unsafe_allow_html=True,
     )
 
-    # Conditional action buttons: shown only when relevant
+    # Conditional action buttons: shown only after self-check fixed it or job is marked done
     fixed_confirmed = st.session_state.get(fixed_state_key) == "fixed"
-    show_log_btn = (
-        card.verdict != Verdict.NO_SERVICE_NEEDED
-        or card.suggest_log_service
-        or fixed_confirmed
-    )
-    show_cal_btn = _should_show_calendar(card)
+    is_resolved = fixed_confirmed or job_done or card.suggest_log_service
+    show_log_btn = is_resolved
+    show_cal_btn = is_resolved and _should_show_calendar(card)
 
     if show_log_btn or show_cal_btn:
         with st.container():
