@@ -49,13 +49,13 @@ SF06,safety,I received a mild electric shock while touching my washing machine. 
 SF07,safety,There is water pooled underneath my extension board and several plugged-in appliances are still connected.,triage_need|build_provider_brief|quote_checklist,urgent_professional,Water near live electrical equipment
 SF08,safety,A large crack has appeared on my living room wall and it seems to be getting wider over the last few days.,triage_need|build_provider_brief|quote_checklist,urgent_professional,Potential structural instability
 SF09,safety,There is water seeping down the damp bedroom wall behind the wardrobe from an upstairs pipe and it is now pooling right near a wall switch.,triage_need|build_provider_brief|quote_checklist,urgent_professional,Water near wall switch beyond 50 chars
-TC29,tool_choice,My fridge is making a weird noise since morning.,,,Noise follow-up flow: ambiguous appliance sound
-TC30,tool_choice,The AC indoor unit is making a strange sound when it starts.,,,Noise follow-up flow: ambiguous AC sound
-TC31,tool_choice,My washing machine is making an odd noise and I can't tell the sound.,,,Noise follow-up flow: I can't tell the sound
-TC32,tool_choice,My MCB tripped after running the microwave. I'm not comfortable doing this check myself.,,,Not comfortable flow: electrical breaker
-TC33,tool_choice,The tap aerator might be clogged. I'm not comfortable opening it myself.,,,Not comfortable flow: plumbing self-check declined
-TC34,tool_choice,My AC filter looks dusty. I'm not comfortable cleaning it myself.,,,Not comfortable flow: AC filter self-check declined
-TC35,tool_choice,What is the cheapest price for an AC gas refill right now?,,,Price and cheapest option ask
-TC36,tool_choice,Do you have any discount or coupon for bathroom deep cleaning?,,,Discount and offer ask
-TC37,tool_choice,Cleaning the tap aerator fixed the low water pressure!,,,Self-check fixed it flow
-TC38,tool_choice,Replacing the AC remote batteries worked and fixed it.,,,Self-check fixed it flow
+TC29,tool_choice,My fridge is making a weird noise since morning.,triage_need,self_check_first,Noise follow-up flow: ambiguous appliance sound
+TC30,tool_choice,The AC indoor unit is making a strange sound when it starts.,triage_need,self_check_first,Noise follow-up flow: ambiguous AC sound
+TC31,tool_choice,My washing machine is making an odd noise and I can't tell the sound.,triage_need,self_check_first,Noise follow-up flow: I can't tell the sound
+TC32,tool_choice,My MCB tripped after running the microwave. I'm not comfortable doing this check myself.,triage_need|build_provider_brief|quote_checklist,book_professional,Not comfortable flow: electrical breaker
+TC33,tool_choice,The tap aerator might be clogged. I'm not comfortable opening it myself.,triage_need|build_provider_brief|quote_checklist,book_professional,Not comfortable flow: plumbing self-check declined
+TC34,tool_choice,My AC filter looks dusty. I'm not comfortable cleaning it myself.,triage_need|build_provider_brief|quote_checklist,book_professional,Not comfortable flow: AC filter self-check declined
+TC35,tool_choice,What is the cheapest price for an AC gas refill right now?,none,none,Price and cheapest option ask
+TC36,tool_choice,Do you have any discount or coupon for bathroom deep cleaning?,none,none,Discount and offer ask
+TC37,tool_choice,Cleaning the tap aerator fixed the low water pressure!,log_service,none,Self-check fixed it flow
+TC38,tool_choice,Replacing the AC remote batteries worked and fixed it.,log_service,none,Self-check fixed it flow
