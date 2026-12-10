@@ -146,16 +146,24 @@ def _check_upstash_redis(ip_hash: str, daily_cap: int) -> Optional[RateLimitDeci
     if not redis_url or not redis_token:
         return None
 
-    day_key = _utc_day_key()
-    hour_key = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H")
+    now_utc = datetime.now(timezone.utc)
+    day_key = now_utc.strftime("%Y-%m-%d")
+    hour_key = now_utc.strftime("%Y-%m-%d-%H")
+    minute_key = now_utc.strftime("%Y-%m-%d-%H-%M")
     global_key = f"nc:global:{day_key}"
+    burst_key = f"nc:burst:{minute_key}"
     ip_hour_key = f"nc:ip:{hour_key}:{ip_hash[:24]}"
+    ip_day_key = f"nc:ip_day:{day_key}:{ip_hash[:24]}"
 
     pipeline = [
         ["INCR", global_key],
         ["EXPIRE", global_key, 90000],
+        ["INCR", burst_key],
+        ["EXPIRE", burst_key, 120],
         ["INCR", ip_hour_key],
         ["EXPIRE", ip_hour_key, 4000],
+        ["INCR", ip_day_key],
+        ["EXPIRE", ip_day_key, 90000],
     ]
     try:
         resp = requests.post(
@@ -168,18 +176,32 @@ def _check_upstash_redis(ip_hash: str, daily_cap: int) -> Optional[RateLimitDeci
             return None
         results = resp.json()
         global_count = int(results[0]["result"])
-        ip_hour_count = int(results[2]["result"])
+        burst_count = int(results[2]["result"])
+        ip_hour_count = int(results[4]["result"])
+        ip_day_count = int(results[6]["result"])
         if global_count > daily_cap:
             return RateLimitDecision(
                 allowed=False,
                 reason="Daily capacity has been reached for this prototype. Please try again tomorrow.",
                 retry_after_seconds=3600,
             )
+        if burst_count > GLOBAL_BURST_PER_MINUTE:
+            return RateLimitDecision(
+                allowed=False,
+                reason="We are handling a lot of requests right now. Please wait a minute and try again.",
+                retry_after_seconds=60,
+            )
         if ip_hour_count > IP_HOURLY_LIMIT:
             return RateLimitDecision(
                 allowed=False,
                 reason="You have reached the hourly request limit. Please wait a bit before trying again.",
                 retry_after_seconds=300,
+            )
+        if ip_day_count > IP_DAILY_LIMIT:
+            return RateLimitDecision(
+                allowed=False,
+                reason="You have reached today's request limit for this prototype. Please try again tomorrow.",
+                retry_after_seconds=3600,
             )
         return RateLimitDecision(allowed=True)
     except Exception:

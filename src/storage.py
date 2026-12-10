@@ -101,45 +101,49 @@ class BrowserLogBridge:
         self._ls_fn = _get_ls_component()
 
     def load(self, session_state: dict) -> list[HomeLogEntry]:
-        """Load entries from session_state, hydrating non-blockingly from localStorage."""
+        """Load entries from session_state, flushing pending writes or hydrating once from localStorage."""
         entries: list[HomeLogEntry] = list(session_state.get("home_log", []))
         if self._ls_fn is not None:
             try:
-                all_items = self._ls_fn(method="getAll", key="nc_ls_read", default={})
-                if isinstance(all_items, dict) and STORAGE_KEY in all_items and not entries:
-                    parsed = parse_log_entries(all_items.get(STORAGE_KEY))
-                    if parsed:
-                        entries = parsed
-                        session_state["home_log"] = entries
+                pending = session_state.pop("_pending_ls_write", None)
+                if pending is not None:
+                    _, op_id, payload = pending
+                    self._ls_fn(
+                        method="setItem",
+                        itemKey=STORAGE_KEY,
+                        itemValue=payload,
+                        key=f"nc_ls_write_{op_id}",
+                    )
+                    session_state["_log_hydrated"] = True
+                elif not session_state.get("_log_hydrated"):
+                    all_items = self._ls_fn(method="getAll", key="nc_ls_read", default={})
+                    polls = int(session_state.get("_ls_read_polls", 0)) + 1
+                    session_state["_ls_read_polls"] = polls
+                    if isinstance(all_items, dict) and STORAGE_KEY in all_items and not entries:
+                        parsed = parse_log_entries(all_items.get(STORAGE_KEY))
+                        if parsed:
+                            entries = parsed
+                            session_state["home_log"] = entries
+                        session_state["_log_hydrated"] = True
+                    elif isinstance(all_items, dict) and (all_items or polls >= 2):
+                        session_state["_log_hydrated"] = True
             except Exception:
                 pass
         session_state.setdefault("home_log", entries)
         return entries
 
     def save_entry(self, session_state: dict, entry: HomeLogEntry) -> list[HomeLogEntry]:
-        """Prepend a new entry and persist to both session_state and localStorage."""
+        """Prepend a new entry and queue persistence to browser localStorage."""
         current = list(session_state.get("home_log", []))
         updated = [entry] + current
         updated = updated[:MAX_LOG_ENTRIES]
         session_state["home_log"] = updated
-
-        if self._ls_fn is not None:
-            try:
-                self._ls_fn(
-                    method="setItem",
-                    itemKey=STORAGE_KEY,
-                    itemValue=serialize_log_entries(updated),
-                    key=f"nc_ls_set_{entry.id}",
-                )
-            except Exception:
-                pass
+        session_state["_log_hydrated"] = True
+        session_state["_pending_ls_write"] = ("set", entry.id, serialize_log_entries(updated))
         return updated
 
     def reset(self, session_state: dict) -> None:
-        """Clear all home log entries from session_state and localStorage."""
+        """Clear all home log entries and queue reset in browser localStorage."""
         session_state["home_log"] = []
-        if self._ls_fn is not None:
-            try:
-                self._ls_fn(method="setItem", itemKey=STORAGE_KEY, itemValue="[]", key="nc_ls_reset")
-            except Exception:
-                pass
+        session_state["_log_hydrated"] = True
+        session_state["_pending_ls_write"] = ("reset", uuid.uuid4().hex[:8], "[]")

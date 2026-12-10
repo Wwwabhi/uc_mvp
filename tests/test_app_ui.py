@@ -239,3 +239,41 @@ def test_reminder_and_home_log_hidden_until_job_done_or_self_check_fixed() -> No
         assert not at2.exception
         assert any(b.label == "Save to my home log" for b in at2.button)
         assert any("Next due reminder" in sb.label for sb in at2.selectbox)
+
+
+def test_log_payload_prevents_duplicate_save_and_error_fallback_preserves_quota() -> None:
+    log_res = AgentResult(
+        card=None,
+        called_tools=["log_service"],
+        log_payload={"category": "plumbing", "summary": "Cleaned the tap aerator"},
+    )
+    with patch("src.llm_client.analyze_need", return_value=log_res):
+        at = AppTest.from_file(APP_PATH, default_timeout=15)
+        at.run()
+        at.text_area[0].input("Log that I cleaned the tap aerator today")
+        submit_btn = next(b for b in at.button if b.icon == ":material/arrow_upward:")
+        submit_btn.click().run()
+        assert not at.exception
+
+        save_btn = next(b for b in at.button if b.label == "Save this job to my home log")
+        save_btn.click().run()
+        assert not at.exception
+        assert any("Saved to your browser's home log." in el.value for el in at.success)
+        assert not any(b.label == "Save this job to my home log" for b in at.button)
+        assert len(at.session_state["home_log"]) == 1
+        assert at.session_state["home_log"][0].verdict == "self_check_first"
+
+    err_res = AgentResult(
+        card=None,
+        plain_message="Temporary error",
+        error_fallback=True,
+        fallback_reason="ServerError:503:UNAVAILABLE",
+    )
+    with patch("src.llm_client.analyze_need", return_value=err_res):
+        at2 = AppTest.from_file(APP_PATH, default_timeout=15)
+        at2.run()
+        ac_chip = next(b for b in at2.button if b.label == "AC noise")
+        ac_chip.click().run()
+        assert not at2.exception
+        assert at2.session_state["request_count"] == 0
+        assert at2.session_state["last_request_ts"] == 0.0

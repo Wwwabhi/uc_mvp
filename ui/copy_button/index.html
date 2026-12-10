@@ -49,9 +49,38 @@
         sendMessage("streamlit:setFrameHeight", { height: 52 });
       });
 
-      btn.addEventListener("click", async function () {
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
         try {
-          await navigator.clipboard.writeText(payload);
+          ok = document.execCommand("copy");
+        } catch (e) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      btn.addEventListener("click", async function () {
+        let copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(payload);
+            copied = true;
+          }
+        } catch (err) {
+          copied = false;
+        }
+        if (!copied) {
+          copied = fallbackCopy(payload);
+        }
+        if (copied) {
           btn.textContent = "Copied to clipboard!";
           btn.style.background = "#059669";
           copyCount += 1;
@@ -60,7 +89,7 @@
             btn.textContent = "Copy summary for provider";
             btn.style.background = "#2E3039";
           }, 2200);
-        } catch (err) {
+        } else {
           btn.textContent = "Select text below to copy";
           btn.style.background = "#475569";
         }

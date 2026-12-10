@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -329,12 +330,21 @@ def _call_gemini(
     return tool_calls, "\n".join(text_parts).strip()
 
 
+_CLIENT_CACHE: dict[tuple[str, str], Any] = {}
+_CLIENT_CACHE_LOCK = threading.Lock()
+
+
 def _create_provider_client(provider: str) -> tuple[Optional[Any], Optional[str]]:
-    """Instantiate SDK client for the active provider or return a config error message."""
+    """Return a cached SDK client for the active provider or a config error message."""
     if provider == "gemini":
         api_key = get_secret("GEMINI_API_KEY")
         if not api_key:
             return None, "Missing GEMINI_API_KEY in secrets/environment."
+        cache_key = ("gemini", api_key)
+        with _CLIENT_CACHE_LOCK:
+            cached = _CLIENT_CACHE.get(cache_key)
+            if cached is not None:
+                return cached, None
         from google import genai
         from google.genai import types
 
@@ -342,23 +352,41 @@ def _create_provider_client(provider: str) -> tuple[Optional[Any], Optional[str]
             api_key=api_key,
             http_options=types.HttpOptions(timeout=int(REQUEST_TIMEOUT_SECONDS * 1000)),
         )
+        with _CLIENT_CACHE_LOCK:
+            _CLIENT_CACHE[cache_key] = client
         return client, None
 
     if provider == "groq":
         api_key = get_secret("GROQ_API_KEY")
         if not api_key:
             return None, "Missing GROQ_API_KEY in secrets/environment."
+        cache_key = ("groq", api_key)
+        with _CLIENT_CACHE_LOCK:
+            cached = _CLIENT_CACHE.get(cache_key)
+            if cached is not None:
+                return cached, None
         from groq import Groq
 
-        return Groq(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS), None
+        client = Groq(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS)
+        with _CLIENT_CACHE_LOCK:
+            _CLIENT_CACHE[cache_key] = client
+        return client, None
 
     if provider == "anthropic":
         api_key = get_secret("ANTHROPIC_API_KEY")
         if not api_key:
             return None, "Missing ANTHROPIC_API_KEY in secrets/environment."
+        cache_key = ("anthropic", api_key)
+        with _CLIENT_CACHE_LOCK:
+            cached = _CLIENT_CACHE.get(cache_key)
+            if cached is not None:
+                return cached, None
         from anthropic import Anthropic
 
-        return Anthropic(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS), None
+        client = Anthropic(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS)
+        with _CLIENT_CACHE_LOCK:
+            _CLIENT_CACHE[cache_key] = client
+        return client, None
 
     return None, f"Unsupported LLM_PROVIDER '{provider}'."
 
@@ -901,10 +929,12 @@ def build_professional_handoff(
     client: Optional[Any] = None,
     provider: Optional[str] = None,
     model: Optional[str] = None,
+    use_llm: bool = False,
 ) -> AgentResult:
     """Escalate a self_check_first card to the professional path via build_provider_brief + quote_checklist only.
 
     Never invokes triage_need, strips DIY steps, and enforces urgent_professional if a hazard is detected.
+    Uses instant deterministic assembly by default unless an explicit client or use_llm=True is passed.
     """
     cleaned_need = sanitize_user_input(original_need) or existing_card.need_summary
     is_hazard = (
@@ -928,7 +958,7 @@ def build_professional_handoff(
     checklist_obj: Optional[QuoteChecklist] = None
     called_tools: list[str] = []
 
-    if client is None:
+    if client is None and use_llm:
         client, _ = _create_provider_client(active_provider)
 
     if client is not None:

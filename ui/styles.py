@@ -253,7 +253,7 @@ GLOBAL_CSS = """
   [data-testid="stElementContainer"]:has(.nc-result-scope),
   [data-testid="stElementContainer"]:has(.nc-block-card),
   [data-testid="stElementContainer"]:has(.nc-sheet-scope),
-  .st-key-nc_ls_read {
+  [class*="st-key-nc_ls_"] {
     position: absolute !important;
     width: 0 !important;
     height: 0 !important;

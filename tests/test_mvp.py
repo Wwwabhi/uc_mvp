@@ -631,3 +631,63 @@ def test_provider_brief_preserves_user_stated_timing_and_attempts() -> None:
     assert "Since when: Since yesterday" in brief
     assert "Already tried: Cleaned the indoor filter" in brief
     assert "Please diagnose the cause and explain it before any repair." in brief
+
+
+def test_need_card_normalizes_empty_followup_and_deterministic_handoff() -> None:
+    card = NeedCard(
+        need_summary="AC filter may be dusty.",
+        category=Category.AC,
+        urgency=Urgency.SOON,
+        verdict=Verdict.SELF_CHECK_FIRST,
+        first_checks=["Rinse the indoor filter."],
+        follow_up_question="   ",
+        confidence=ConfidenceAssessment(
+            level=ConfidenceLevel.MEDIUM,
+            what_would_change="Whether airflow improves.",
+        ),
+    )
+    assert card.follow_up_question is None
+
+    handoff = build_professional_handoff(
+        "My AC is not cooling",
+        card,
+        reason_note="Customer declined the self-check (not comfortable doing this).",
+        declined_self_check=True,
+    )
+    assert handoff.card is not None
+    assert handoff.called_tools == []
+    assert handoff.card.verdict == Verdict.BOOK_PROFESSIONAL
+    assert handoff.card.first_checks == []
+    assert handoff.card.quote_checklist is not None
+    assert len(handoff.card.questions_to_ask) == 5
+
+
+def test_browser_log_bridge_queues_and_flushes_writes() -> None:
+    entry = build_log_entry("Tap aerator cleaned", Category.PLUMBING, Verdict.SELF_CHECK_FIRST)
+    written: list[dict] = []
+
+    def _fake_ls(**kwargs):
+        if kwargs.get("method") == "setItem":
+            written.append(kwargs)
+            return None
+        return {}
+
+    bridge = BrowserLogBridge()
+    bridge._ls_fn = _fake_ls
+    state: dict = {}
+    bridge.save_entry(state, entry)
+    assert len(state["home_log"]) == 1
+    assert "_pending_ls_write" in state
+    assert written == []  # Deferred until post-rerun render so st.rerun() cannot drop it
+
+    loaded = bridge.load(state)
+    assert len(loaded) == 1
+    assert "_pending_ls_write" not in state
+    assert len(written) == 1
+    assert written[0]["method"] == "setItem"
+
+    bridge.reset(state)
+    assert state["home_log"] == []
+    bridge.load(state)
+    assert len(written) == 2
+    assert written[1]["itemValue"] == "[]"

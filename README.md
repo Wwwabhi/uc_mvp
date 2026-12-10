@@ -29,12 +29,12 @@ pytest -v
 
 ## Run Evals (Human-Labeled)
 
-46 labeled cases are in `evals/cases.csv`. Run evals against your chosen provider:
+60 labeled cases are in `evals/cases.csv`. Run evals against your chosen provider:
 
 ```bash
-GEMINI_API_KEY="..." python -m evals.run_evals --provider gemini --prompt-version v1.0
+GEMINI_API_KEY="..." python -m evals.run_evals --provider gemini --prompt-version v1.2 --delay 4.2
 # or
-GROQ_API_KEY="..." python -m evals.run_evals --provider groq --prompt-version v1.0
+GROQ_API_KEY="..." python -m evals.run_evals --provider groq --prompt-version v1.2 --delay 2.0
 ```
 
 Results append to `evals/results.md`.

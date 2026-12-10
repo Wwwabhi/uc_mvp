@@ -5,9 +5,7 @@ from __future__ import annotations
 import hashlib
 import html
 import importlib
-import os
 import sys
-import time
 from pathlib import Path
 from typing import Optional
 
@@ -21,8 +19,10 @@ from src.llm_client import (
     analyze_need,
     build_professional_handoff,
     is_sound_followup_question,
+    resolve_provider,
     sanitize_user_input,
 )
+from src.prompts.v1_2 import PROMPT_VERSION
 from src.rate_limit import check_rate_limit
 from src.schemas import PLAIN_LANGUAGE_SOUND_OPTIONS, Category, Verdict
 from src.storage import BrowserLogBridge, HomeLogEntry, build_log_entry
@@ -101,6 +101,9 @@ HERO_TAG_SVG = """
 """.strip()
 
 
+MAX_CACHE_ENTRIES = 50
+
+
 def _init_session_state() -> None:
     defaults = {
         "need_text": "",
@@ -118,7 +121,6 @@ def _init_session_state() -> None:
         "home_log": [],
         "_log_hydrated": False,
         "status_notice": None,
-        "auto_submit_text": None,
         "pending_job": None,
         "show_exit_feedback": False,
         "show_help": False,
@@ -136,15 +138,21 @@ def _reset_to_home() -> None:
     st.session_state.current_followup_answer = ""
     st.session_state.current_card_id = None
     st.session_state.status_notice = None
-    st.session_state.auto_submit_text = None
     st.session_state.pending_job = None
     st.session_state.show_exit_feedback = False
     st.session_state.show_help = False
 
 
 def _cache_key(text: str, followup: Optional[tuple[str, str]]) -> str:
-    payload = f"{text.lower()}|{followup}"
+    payload = f"{resolve_provider()}|{PROMPT_VERSION}|{text.lower()}|{followup}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _parse_interval_days(raw: object, default: int = 90) -> int:
+    try:
+        return max(1, min(int(raw), 730))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
 
 
 def _run_triage(
@@ -191,8 +199,14 @@ def _run_triage(
                 followup_context=followup_context,
             )
 
-        if not result.error_fallback:
-            st.session_state.query_cache[c_key] = result
+        if result.error_fallback:
+            st.session_state.last_request_ts = 0.0
+            st.session_state.request_count = max(0, int(st.session_state.request_count) - 1)
+        else:
+            cache = st.session_state.query_cache
+            if len(cache) >= MAX_CACHE_ENTRIES and c_key not in cache:
+                cache.pop(next(iter(cache)))
+            cache[c_key] = result
 
     # Handle single follow-up question state machine
     if allow_follow_up and result.card and result.card.follow_up_question:
@@ -262,6 +276,7 @@ def _schedule_triage(
 
     st.session_state.status_notice = None
     st.session_state.pending_followup = None
+    st.session_state.show_help = False
     st.session_state.pending_job = {
         "kind": "triage",
         "text": cleaned,
@@ -302,16 +317,12 @@ def main() -> None:
         if job.get("kind") == "triage":
             ctx_raw = job.get("followup_context")
             ctx = (str(ctx_raw[0]), str(ctx_raw[1])) if ctx_raw else None
-            c_key = _cache_key(str(job["text"]), ctx)
-            was_cached = c_key in st.session_state.query_cache
             _run_triage(
                 str(job["text"]),
                 allow_follow_up=bool(job.get("allow_follow_up", True)),
                 followup_context=ctx,
                 show_spinner=False,
             )
-            if was_cached and not os.environ.get("PYTEST_CURRENT_TEST"):
-                time.sleep(1.8)
         elif job.get("kind") == "handoff":
             _escalate_current_card(
                 reason_note=str(job["reason_note"]),
@@ -416,7 +427,7 @@ def main() -> None:
         elif result.calendar_payload is not None:
             cal = result.calendar_payload
             title = str(cal.get("title") or "Home maintenance reminder")
-            days = int(cal.get("interval_days") or 90)
+            days = _parse_interval_days(cal.get("interval_days"), default=90)
             ics_bytes = build_ics_reminder(
                 title=title,
                 interval_days=days,
@@ -432,14 +443,23 @@ def main() -> None:
             )
         elif result.log_payload is not None:
             lp = result.log_payload
-            entry = build_log_entry(
-                summary=str(lp.get("summary") or "Home service completed"),
-                category=str(lp.get("category") or Category.OTHER.value),
-                verdict=Verdict.BOOK_PROFESSIONAL,
+            log_id = st.session_state.current_card_id or "log"
+            summary_str = str(lp.get("summary") or "Home service completed")
+            inferred_verdict = (
+                Verdict.SELF_CHECK_FIRST
+                if any(w in summary_str.lower() for w in ("aerator", "battery", "batteries", "filter", "self-check", "turntable", "mcb"))
+                else Verdict.BOOK_PROFESSIONAL
             )
-            if st.button("Save this job to my home log", type="primary", use_container_width=True):
-                log_bridge.save_entry(st.session_state, entry)
+            entry = build_log_entry(
+                summary=summary_str,
+                category=str(lp.get("category") or Category.OTHER.value),
+                verdict=inferred_verdict,
+            )
+            if log_id in st.session_state.saved_card_ids:
                 st.success("Saved to your browser's home log.")
+            elif st.button("Save this job to my home log", type="primary", use_container_width=True):
+                log_bridge.save_entry(st.session_state, entry)
+                st.session_state.saved_card_ids.add(log_id)
                 st.rerun()
         elif result.plain_message:
             if result.error_fallback:
@@ -545,8 +565,7 @@ def main() -> None:
         with chip_cols[idx]:
             if st.button(chip_label, key=f"chip_{idx}", use_container_width=True):
                 st.session_state.need_text = chip_prompt
-                st.session_state.pending_followup = None
-                st.session_state.auto_submit_text = chip_prompt
+                _schedule_triage(chip_prompt, allow_follow_up=True)
 
     # Bottom Input Form (inline send icon inside textarea; no separate bottom CTA bar)
     with st.form("need_input_form", clear_on_submit=False):
@@ -560,11 +579,7 @@ def main() -> None:
         )
         submitted = st.form_submit_button("", icon=":material/arrow_upward:", type="primary")
 
-    if st.session_state.auto_submit_text:
-        prompt_to_run = st.session_state.auto_submit_text
-        st.session_state.auto_submit_text = None
-        _schedule_triage(prompt_to_run, allow_follow_up=True)
-    elif submitted:
+    if submitted:
         _schedule_triage(user_input, allow_follow_up=True)
 
     # Friendly status/rate-limit notice

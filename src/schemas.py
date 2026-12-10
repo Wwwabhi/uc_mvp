@@ -114,6 +114,14 @@ class NeedCard(BaseModel):
     declined_self_check: bool = False
     self_check_failed: bool = False
 
+    @field_validator("follow_up_question", "safety_note", "calendar_title", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, value: Any) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
+
     @field_validator("first_checks", mode="before")
     @classmethod
     def _clean_up_to_three(cls, items: Any) -> list[str]:
